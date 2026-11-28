@@ -5,30 +5,29 @@
 ![GitHub package.json version](https://img.shields.io/github/package-json/v/Ganyu-Studios/sweety-html-transcripts)
 ![GitHub Repo stars](https://img.shields.io/github/stars/Ganyu-Studios/sweety-html-transcripts?style=social)
 
-Discord HTML Transcripts is a node.js module to generate nice looking HTML
-transcripts. Processes discord markdown like **bold**, _italics_,
-~~strikethroughs~~, and more. Nicely formats attachments and embeds. Built in
-XSS protection, preventing users from inserting arbitrary html tags.
+Generate HTML transcripts of Discord channels that look like Discord itself. Messages keep their
+markdown, embeds, components, attachments and replies, and user content is escaped so nobody can
+inject HTML into the page.
 
-This module can format the following:
+> [!NOTE]
+> Sweety started as a fork of [discord-html-transcripts](https://github.com/ItzDerock/discord-html-transcripts)
+> by [Derock](https://github.com/ItzDerock). Since 1.0 it is a different library, rewritten from scratch,
+> with its own API, renderer and adapters. It wouldn't exist without Derock's amazing work, and a few
+> pieces of his code still live on in it. See [Acknowledgements](#-acknowledgements).
 
-- Discord flavored markdown
-  - Uses
-    [discord-markdown-parser](https://github.com/ItzDerock/discord-markdown-parser)
-  - Allows for complex markdown syntax to be parsed properly
+It can render:
+
+- Discord flavored markdown, through
+  [discord-markdown-parser](https://github.com/ItzDerock/discord-markdown-parser), including lists,
+  spoilers, code blocks, timestamps and custom emojis
 - Embeds
-- System messages
-  - Join messages
-  - Message Pins
-  - Boost messages
-- Slash commands
-  - Will show the name of the command in the same style as Discord
-- Buttons
+- Components: buttons, select menus, and Components V2 (containers, sections, text displays,
+  separators, thumbnails and media galleries)
+- System messages: joins, pins, boosts and threads
+- Slash commands, shown in the same style as Discord
+- Replies, forwarded messages and mentions
 - Reactions
-- Attachments
-  - Images, videos, audio, and generic files
-- Replies
-- Mentions
+- Attachments: images, videos, audio, voice messages, and text files with a code preview
 - Threads
 
 **Works with [seyfert](https://seyfert.dev), [discord.js](https://discord.js.org), any other library through a small adapter, or no library at all.**
@@ -206,3 +205,13 @@ happen once during `fetch`, and server rendering is `mode: 'server'`.
 ## 🤝 Enjoy the package?
 
 Give it a star ⭐ and/or support me on [ko-fi](https://ko-fi.com/justevil)
+
+## 🙏 Acknowledgements
+
+- [Derock](https://github.com/ItzDerock), for [discord-html-transcripts](https://github.com/ItzDerock/discord-html-transcripts),
+  where this project comes from, and for
+  [discord-markdown-parser](https://github.com/ItzDerock/discord-markdown-parser), which still parses
+  every message.
+- Everyone who contributed to discord-html-transcripts before the fork.
+- [Skyra](https://github.com/skyra-project/discord-components), whose discord-components the
+  `@penwin/discord-components-core` fork is based on.
