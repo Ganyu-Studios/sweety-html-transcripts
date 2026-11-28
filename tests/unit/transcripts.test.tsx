@@ -175,6 +175,20 @@ test('locales and options change the document', async () => {
   assert.ok(!custom.includes('Powered by'));
 });
 
+test('the favicon falls back to the Sweety logo when the guild has no icon', async () => {
+  const transcripts = createTranscripts(fakeAdapter([message({ content: 'x' })]));
+  const transcript = await transcripts.fetch(CHANNEL_ID);
+
+  assert.match(transcripts.render(transcript), /<link rel="icon" href="data:image\/svg\+xml,/);
+  const guild = { ...transcript, guild: { ...transcript.guild!, icon: 'abc' } };
+  assert.match(
+    transcripts.render(guild),
+    /<link rel="icon" href="https:\/\/cdn\.discordapp\.com\/icons\/[^"]+\/abc\.png/
+  );
+  assert.match(transcripts.render(transcript, { favicon: 'https://x.test/i.png' }), /href="https:\/\/x\.test\/i\.png"/);
+  assert.ok(!transcripts.render(transcript, { favicon: false }).includes('rel="icon"'));
+});
+
 test('attachment() wraps the html in the adapter file type', async () => {
   const transcripts = createTranscripts(fakeAdapter([message({ content: 'x' })]));
   const file = await transcripts.attachment(CHANNEL_ID, { filename: 'ticket-42.html' });

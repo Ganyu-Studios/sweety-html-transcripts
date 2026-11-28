@@ -1,4 +1,4 @@
-# `sweety-html-transcripts`
+<img src="./assets/banner.svg" alt="sweety-html-transcripts" width="100%">
 
 [![Discord](https://img.shields.io/discord/555474311637499955?label=discord)](https://discord.gg/4JmKY8wgB6)
 [![npm](https://img.shields.io/npm/dw/sweety-html-transcripts)](http://npmjs.org/package/sweety-html-transcripts)
@@ -186,7 +186,7 @@ transcripts.render(transcript, {
   title: undefined, // <title>, defaults to the channel name
   locale: 'en', // 'en' | 'es' | partial overrides of the English strings
   mode: 'client', // 'client' | 'server'
-  favicon: 'guild', // 'guild' | a url | false
+  favicon: 'guild', // 'guild' (the Sweety logo when there is no icon) | a url | false
   footer: undefined, // footer text with {count}, or false to hide it
   poweredBy: true, // the "Powered by" link
   selectMenus: { users: true, roles: true, channels: true, channelLimit: 25 },

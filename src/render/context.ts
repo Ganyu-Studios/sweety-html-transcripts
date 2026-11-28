@@ -20,7 +20,11 @@ export interface RenderOptions {
    * @default 'client'
    */
   mode?: 'client' | 'server';
-  /** `'guild'` uses the guild icon, a string is used as the icon url, `false` sets none. @default 'guild' */
+  /**
+   * `'guild'` uses the guild icon, or the Sweety logo when there is none (DMs, guilds without an
+   * icon). A string is used as the icon url, `false` sets none.
+   * @default 'guild'
+   */
   favicon?: 'guild' | false | (string & {});
   /**
    * Footer text, or `false` to hide it. Use `{count}` for the number of messages.

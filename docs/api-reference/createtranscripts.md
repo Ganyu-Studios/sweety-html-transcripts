@@ -62,7 +62,7 @@ transcripts.render(transcript, {
   title: undefined, // <title>, defaults to the channel name
   locale: 'en', // 'en' | 'es' | partial overrides of the English strings
   mode: 'client', // 'client' | 'server'
-  favicon: 'guild', // 'guild' | a url | false
+  favicon: 'guild', // 'guild' (the Sweety logo when there is no icon) | a url | false
   footer: undefined, // footer text with {count}, or false to hide it
   poweredBy: true, // the "Powered by" link
   selectMenus: { users: true, roles: true, channels: true, channelLimit: 25 },

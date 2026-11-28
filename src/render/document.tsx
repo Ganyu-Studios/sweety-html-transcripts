@@ -3,6 +3,7 @@ import { cdn } from '../utils/cdn';
 import { isDM } from '../utils/channels';
 import { stringifyForScript } from '../utils/utils';
 import type { RenderContext } from './context';
+import { SWEETY_ICON } from './icon';
 import type { Child } from './jsx';
 import { h, raw, renderChild } from './jsx';
 import { GOTO_SCRIPT } from './scripts';
@@ -37,7 +38,7 @@ export function Document({
         ? options.favicon
         : guild?.icon
           ? cdn.guildIcon(guild.id, guild.icon, { size: 32, extension: 'png' })
-          : undefined;
+          : SWEETY_ICON;
 
   const config = {
     profiles: ctx.profiles,
@@ -53,7 +54,7 @@ export function Document({
         <title>
           {options.title ?? (isDM(channel.type) ? ctx.locale.directMessages : (channel.name ?? channel.id))}
         </title>
-        {favicon && <link rel="icon" type="image/png" href={favicon} />}
+        {favicon && <link rel="icon" href={favicon} />}
         <link rel="stylesheet" href={`${base}/dist/bundle/styles/base.css`} />
         <style>{raw(STYLES)}</style>
         <script>{raw(`window.$discordMessage=${stringifyForScript(config)};`)}</script>
