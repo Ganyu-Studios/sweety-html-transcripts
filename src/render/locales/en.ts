@@ -10,8 +10,8 @@ export const en: Locale = {
     category: 'Category channel.',
     directMessages: 'This is the beginning of your direct message history.',
   },
-  footer: { one: 'Exported {count} message.', other: 'Exported {count} messages.' },
-  poweredBy: 'Powered by {name}.',
+  footer: { one: 'Exported {count} message', other: 'Exported {count} messages' },
+  poweredBy: 'Powered by {name}',
   reply: {
     notLoaded: 'Original message was deleted.',
     attachment: 'Click to see attachment',

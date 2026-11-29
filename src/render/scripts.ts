@@ -10,3 +10,11 @@ export const GOTO_SCRIPT = `document.addEventListener('click', (event) => {
   message.scrollIntoView({ behavior: 'smooth', block: 'center' });
   message.animate([{ backgroundColor: 'rgba(148,156,247,.1)' }, { backgroundColor: 'transparent' }], 1500);
 });`;
+
+/** Shows `<time data-local>` (the export date, written in UTC) in the reader's time zone. */
+export const LOCAL_TIME_SCRIPT = `document.addEventListener('DOMContentLoaded', () => {
+  for (const time of document.querySelectorAll('time[data-local]')) {
+    const date = new Date(time.dateTime);
+    if (!isNaN(date)) time.textContent = date.toLocaleString(document.documentElement.lang, { dateStyle: 'long', timeStyle: 'short' });
+  }
+});`;

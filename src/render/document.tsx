@@ -6,7 +6,7 @@ import type { RenderContext } from './context';
 import { SWEETY_ICON } from './icon';
 import type { Child } from './jsx';
 import { h, raw, renderChild } from './jsx';
-import { GOTO_SCRIPT } from './scripts';
+import { GOTO_SCRIPT, LOCAL_TIME_SCRIPT } from './scripts';
 import { STYLES } from './styles';
 
 const CORE_VERSION = devDependencies['@penwin/discord-components-core'].replace(/^[\^~]/, '');
@@ -60,6 +60,7 @@ export function Document({
         <script>{raw(`window.$discordMessage=${stringifyForScript(config)};`)}</script>
         {selectMenus && <script>{raw(`window.$discordSelectMenu=${stringifyForScript(selectMenus)};`)}</script>}
         <script>{raw(GOTO_SCRIPT)}</script>
+        <script>{raw(LOCAL_TIME_SCRIPT)}</script>
         <script type="module" src={`${base}/dist/bundle/index.mjs`}></script>
       </head>
       <body>

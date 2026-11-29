@@ -11,7 +11,7 @@ import { selectMenuData } from './select-menus';
 import { renderServer } from './server';
 import { SERVER_STYLES_SCRIPT } from './server/script';
 
-export type { Profile, RenderOptions } from './context';
+export type { FooterOptions, Profile, RenderOptions } from './context';
 
 /**
  * Render a transcript to a complete HTML document.

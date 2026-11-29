@@ -5,6 +5,19 @@ import { cdn } from '../utils/cdn';
 import { hasFlag, toHex } from '../utils/utils';
 import type { DeepPartial, Locale, LocaleName } from './locales';
 
+/** The parts of the footer. Each one can be turned off on its own. */
+export interface FooterOptions {
+  /**
+   * The text, or `false` to leave it out. Use `{count}` for the number of messages.
+   * @default the locale's footer, "Exported {count} messages"
+   */
+  text?: string | false;
+  /** When the transcript was exported, after the text, in the reader's time zone. @default true */
+  date?: boolean;
+  /** The "Powered by" line with the Sweety logo. @default true */
+  poweredBy?: boolean;
+}
+
 export interface RenderOptions {
   /** @default 'dark' */
   theme?: 'dark' | 'light';
@@ -27,11 +40,11 @@ export interface RenderOptions {
    */
   favicon?: 'guild' | false | (string & {});
   /**
-   * Footer text, or `false` to hide it. Use `{count}` for the number of messages.
-   * @default the locale's footer
+   * What the footer shows. A string is the same as `{ text }`, and `false` hides the footer.
+   * @default every part on
    */
-  footer?: string | false;
-  /** Show the "Powered by" link. @default true */
+  footer?: FooterOptions | string | false;
+  /** @deprecated Use `footer: { poweredBy }`. */
   poweredBy?: boolean;
   /** Which data user, role and channel select menus show as options. All default to true. */
   selectMenus?: { users?: boolean; roles?: boolean; channels?: boolean; channelLimit?: number };

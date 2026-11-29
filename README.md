@@ -187,8 +187,12 @@ transcripts.render(transcript, {
   locale: 'en', // 'en' | 'es' | partial overrides of the English strings
   mode: 'client', // 'client' | 'server'
   favicon: 'guild', // 'guild' (the Sweety logo when there is no icon) | a url | false
-  footer: undefined, // footer text with {count}, or false to hide it
-  poweredBy: true, // the "Powered by" link
+  footer: {
+    // or a string for just the text, or false to hide the footer
+    text: undefined, // text with {count}, defaults to the locale's; false leaves it out
+    date: true, // when it was exported, in the reader's time zone
+    poweredBy: true, // the "Powered by" line with the Sweety logo
+  },
   selectMenus: { users: true, roles: true, channels: true, channelLimit: 25 },
   cdn: undefined, // where the component bundle is served from
 });

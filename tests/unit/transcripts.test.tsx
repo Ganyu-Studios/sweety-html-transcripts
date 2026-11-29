@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import type { APIMessage } from 'discord-api-types/v10';
+import type { FooterOptions } from '../../src';
 import {
   createTranscript,
   createTranscripts,
@@ -166,12 +167,12 @@ test('locales and options change the document', async () => {
   const transcript = await transcripts.fetch(CHANNEL_ID);
 
   const es = transcripts.render(transcript, { locale: 'es', theme: 'light', title: 'Ticket #42' });
-  assert.match(es, /Se exportó 1 mensaje\./);
+  assert.match(es, /Se exportó 1 mensaje<span/);
   assert.match(es, /<title>Ticket #42<\/title>/);
   assert.match(es, /<discord-messages light-theme/);
 
   const custom = transcripts.render(transcript, { footer: 'Saved {number} message{s}', poweredBy: false });
-  assert.match(custom, /Saved 1 message /);
+  assert.match(custom, /Saved 1 message<span/);
   assert.ok(!custom.includes('Powered by'));
 });
 
@@ -187,6 +188,31 @@ test('the favicon falls back to the Sweety logo when the guild has no icon', asy
   );
   assert.match(transcripts.render(transcript, { favicon: 'https://x.test/i.png' }), /href="https:\/\/x\.test\/i\.png"/);
   assert.ok(!transcripts.render(transcript, { favicon: false }).includes('rel="icon"'));
+});
+
+test('the footer options turn each part on or off', async () => {
+  const transcripts = createTranscripts(fakeAdapter([message({ content: 'x' })]));
+  const transcript = await transcripts.fetch(CHANNEL_ID);
+  const footer = (options: { footer?: FooterOptions | string | false; poweredBy?: boolean }) =>
+    /<footer[^>]*>(.*?)<\/footer>/.exec(transcripts.render(transcript, options))?.[1];
+
+  const full = footer({})!;
+  assert.match(full, /Exported 1 message<span aria-hidden="true"> · <\/span><time datetime="[^"]+" data-local>/);
+  assert.match(full, /Powered by <a [^>]+><svg class="sweety-mark"/);
+
+  assert.doesNotMatch(footer({ footer: { date: false } })!, /<time| · /);
+  assert.match(footer({ footer: { text: false } })!, /<p class="sweety-footer-summary"><time /);
+  assert.equal(
+    footer({ footer: { date: false, poweredBy: false } }),
+    '<p class="sweety-footer-summary">Exported 1 message</p>'
+  );
+  assert.match(footer({ footer: 'Saved {count}' })!, /Saved 1<span/, 'a string is the text');
+  assert.doesNotMatch(footer({ poweredBy: false })!, /Powered by/, 'the old top-level poweredBy still works');
+  assert.equal(footer({ footer: false }), undefined, 'false hides the whole footer');
+  assert.equal(footer({ footer: { text: false, date: false, poweredBy: false } }), undefined);
+
+  const html = await transcripts.html(CHANNEL_ID, { footer: { date: false } });
+  assert.doesNotMatch(html, /<time /, 'html() passes the footer options to render');
 });
 
 test('attachment() wraps the html in the adapter file type', async () => {

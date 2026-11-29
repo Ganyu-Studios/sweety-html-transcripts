@@ -1,5 +1,16 @@
 /** Page styles written into the transcript, around the components. */
 export const STYLES = `body { margin: 0; min-height: 100vh; }
 discord-messages { min-height: 100vh; }
-.sweety-footer { text-align: center; padding: 16px; }
-.sweety-footer a { color: #00a8fc; }`;
+.sweety-footer { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 24px 16px 0; padding: 20px 0 32px; border-top: 1px solid #3f4147; text-align: center; font-size: 14px; line-height: 1.4; color: #b5bac1; }
+.sweety-footer p { margin: 0; }
+.sweety-footer-brand { font-size: 12px; color: #949ba4; }
+.sweety-footer-brand a { display: inline-flex; align-items: center; gap: 6px; vertical-align: bottom; color: inherit; font-weight: 600; text-decoration: none; }
+.sweety-footer-brand a:hover { color: #dbdee1; text-decoration: underline; }
+.sweety-mark { flex: none; }
+.sweety-mark .b { fill: #EDE4D3; }
+.sweety-mark .l { fill: #17151A; }
+discord-messages[light-theme] .sweety-footer { border-color: #e1e2e4; color: #4e5058; }
+discord-messages[light-theme] .sweety-footer-brand { color: #5c5e66; }
+discord-messages[light-theme] .sweety-footer-brand a:hover { color: #060607; }
+discord-messages[light-theme] .sweety-mark .b { fill: #17151A; }
+discord-messages[light-theme] .sweety-mark .l { fill: #EDE4D3; }`;

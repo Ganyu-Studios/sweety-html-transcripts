@@ -64,7 +64,7 @@ async function output<T extends ExportReturnType, A extends TranscriptAdapter<un
 }
 
 const renderLegacy = (transcript: Parameters<typeof render>[0], options: LegacyOptions<ExportReturnType>) =>
-  render(transcript, { poweredBy: options.poweredBy, footer: options.footerText, favicon: options.favicon });
+  render(transcript, { footer: { text: options.footerText, poweredBy: options.poweredBy }, favicon: options.favicon });
 
 /**
  * @deprecated Use `createTranscripts(adapter).attachment(channel)` (or `.html` / `.buffer`).
