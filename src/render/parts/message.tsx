@@ -13,7 +13,33 @@ import { Embed } from './embed';
 import { Reactions } from './reactions';
 import { isSystemMessage, SystemMessage } from './system';
 
-export function Message({ ctx, message }: { ctx: RenderContext; message: APIMessage }): Child {
+/**
+ * The props of {@link Message}, {@link Reply}, {@link Command} and {@link Thread}.
+ */
+interface MessageProps {
+  /**
+   * The render context.
+   *
+   * @type {RenderContext}
+   */
+  ctx: RenderContext;
+
+  /**
+   * The message.
+   *
+   * @type {APIMessage}
+   */
+  message: APIMessage;
+}
+
+/**
+ * One message: a system line, or a `<discord-message>` with its reply, command, content,
+ * forwards, reactions and thread.
+ *
+ * @param {MessageProps} props - The message.
+ * @returns {Child} The message.
+ */
+export function Message({ ctx, message }: MessageProps): Child {
   if (isSystemMessage(message)) return <SystemMessage ctx={ctx} message={message} />;
 
   // A thread's first message points at the message the thread was started from: show that one.
@@ -49,8 +75,52 @@ export function Message({ ctx, message }: { ctx: RenderContext; message: APIMess
   );
 }
 
-/** Who sent a message, as `<discord-message>` attributes. */
-function identity(ctx: RenderContext, message: APIMessage) {
+/**
+ * A webhook message's author, written on the message itself.
+ */
+interface WebhookIdentity {
+  /**
+   * The name the webhook posted with.
+   *
+   * @type {string}
+   */
+  author: string;
+
+  /**
+   * The avatar the webhook posted with.
+   *
+   * @type {string}
+   */
+  avatar: string;
+
+  /**
+   * Always `true`: webhooks show the bot tag.
+   *
+   * @type {boolean}
+   */
+  bot: boolean;
+}
+
+/**
+ * A user's author, as a reference to the shared profile.
+ */
+interface ProfileIdentity {
+  /**
+   * The profile key.
+   *
+   * @type {string}
+   */
+  profile: string;
+}
+
+/**
+ * Who sent a message, as `<discord-message>` attributes.
+ *
+ * @param {RenderContext} ctx - The render context, where the author is registered as a profile.
+ * @param {APIMessage} message - The message.
+ * @returns {WebhookIdentity | ProfileIdentity} A webhook's own name and avatar, or the author's profile.
+ */
+function identity(ctx: RenderContext, message: APIMessage): WebhookIdentity | ProfileIdentity {
   const author = message.author;
   // Webhook messages carry their own name and avatar per message, so they are not shared profiles.
   return message.webhook_id
@@ -58,8 +128,32 @@ function identity(ctx: RenderContext, message: APIMessage) {
     : { profile: ctx.profile(author.id) };
 }
 
-/** Content, attachments, embeds and components: the parts a forward copies. */
-function Body({ ctx, message }: { ctx: RenderContext; message: APIMessage | APIMessageSnapshotFields }): Child {
+/**
+ * The props of {@link Body}.
+ */
+interface BodyProps {
+  /**
+   * The render context.
+   *
+   * @type {RenderContext}
+   */
+  ctx: RenderContext;
+
+  /**
+   * The message or forwarded snapshot.
+   *
+   * @type {APIMessage | APIMessageSnapshotFields}
+   */
+  message: APIMessage | APIMessageSnapshotFields;
+}
+
+/**
+ * Content, attachments, embeds and components: the parts a forward copies.
+ *
+ * @param {BodyProps} props - The message.
+ * @returns {Child} The parts, in order.
+ */
+function Body({ ctx, message }: BodyProps): Child {
   return [
     message.content ? <Content ctx={ctx} content={message.content} kind={ContentKind.Normal} /> : null,
     <Attachments ctx={ctx} message={message} />,
@@ -68,7 +162,13 @@ function Body({ ctx, message }: { ctx: RenderContext; message: APIMessage | APIM
   ];
 }
 
-function Reply({ ctx, message }: { ctx: RenderContext; message: APIMessage }): Child {
+/**
+ * The preview of the message a reply answers.
+ *
+ * @param {MessageProps} props - The message.
+ * @returns {Child} The preview, or nothing when the message is not a reply.
+ */
+function Reply({ ctx, message }: MessageProps): Child {
   if (message.type !== MessageType.Reply) return null;
 
   const referenced = message.referenced_message;
@@ -106,7 +206,13 @@ function Reply({ ctx, message }: { ctx: RenderContext; message: APIMessage }): C
   );
 }
 
-function Command({ ctx, message }: { ctx: RenderContext; message: APIMessage }): Child {
+/**
+ * The "used /command" line above a slash command response.
+ *
+ * @param {MessageProps} props - The message.
+ * @returns {Child} The line, or nothing when the message is not a command response.
+ */
+function Command({ ctx, message }: MessageProps): Child {
   const metadata = message.interaction_metadata;
   if (metadata?.type !== InteractionType.ApplicationCommand) return null;
 
@@ -117,26 +223,61 @@ function Command({ ctx, message }: { ctx: RenderContext; message: APIMessage }):
   );
 }
 
-function Forwarded({
-  ctx,
-  message,
-  snapshot,
-  index,
-}: {
+/**
+ * The props of {@link Forwarded}.
+ */
+interface ForwardedProps {
+  /**
+   * The render context.
+   *
+   * @type {RenderContext}
+   */
   ctx: RenderContext;
+
+  /**
+   * The message that forwards it.
+   *
+   * @type {APIMessage}
+   */
   message: APIMessage;
+
+  /**
+   * The forwarded copy.
+   *
+   * @type {APIMessageSnapshotFields}
+   */
   snapshot: APIMessageSnapshotFields;
+
+  /**
+   * Which snapshot of the message it is.
+   *
+   * @type {number}
+   */
   index: number;
-}): Child {
+}
+
+/**
+ * A forwarded message.
+ *
+ * @param {ForwardedProps} props - The forward.
+ * @returns {Child} The forwarded message.
+ */
+function Forwarded({ ctx, message, snapshot, index }: ForwardedProps): Child {
   const reference = message.message_reference;
   const guildId = reference?.type === MessageReferenceType.Forward ? reference.guild_id : undefined;
   const guild = guildId ? (guildId === ctx.guildId ? ctx.transcript.guild : ctx.transcript.guilds[guildId]) : null;
   const channel = reference ? ctx.transcript.channels[reference.channel_id] : undefined;
+  // The IDs are enough to link the original even when the bot cannot see its server or channel.
+  const href =
+    reference?.message_id && reference.channel_id
+      ? `https://discord.com/channels/${reference.guild_id ?? '@me'}/${reference.channel_id}/${reference.message_id}`
+      : undefined;
 
   return (
     <discord-forwarded-message
       guild-icon={guild?.icon ? cdn.guildIcon(guild.id, guild.icon, { size: 32, extension: 'png' }) : undefined}
-      channel-name={channel?.name ?? undefined}
+      channel-name={channel?.name ?? (href ? ctx.locale.originalMessage : undefined)}
+      href={href}
       timestamp={snapshot.timestamp}
       is-same-guild={guildId === ctx.guildId}
     >
@@ -154,7 +295,13 @@ function Forwarded({
   );
 }
 
-function Thread({ ctx, message }: { ctx: RenderContext; message: APIMessage }): Child {
+/**
+ * The preview of a thread started from a message.
+ *
+ * @param {MessageProps} props - The message.
+ * @returns {Child} The preview, or nothing when no thread was started from it.
+ */
+function Thread({ ctx, message }: MessageProps): Child {
   const thread = message.thread;
   if (!thread || (thread.type !== ChannelType.PublicThread && thread.type !== ChannelType.PrivateThread)) return null;
 

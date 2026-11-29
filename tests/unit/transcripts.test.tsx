@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import type { APIMessage } from 'discord-api-types/v10';
+import type { FooterOptions } from '../../src';
 import {
   createTranscript,
   createTranscripts,
@@ -161,18 +162,102 @@ test('a forwarded message passes the author and time to the media viewer', async
   );
 });
 
+test('a forward from a server the bot is not in still links the original message', async () => {
+  const snapshot = {
+    message: {
+      type: 0,
+      content: 'from elsewhere',
+      timestamp: '2025-04-26T21:44:21.697Z',
+      edited_timestamp: null,
+      flags: 0,
+      mentions: [],
+      mention_roles: [],
+      attachments: [],
+      embeds: [],
+      components: [],
+    },
+  };
+  const forwarded = message({
+    message_reference: {
+      type: 1,
+      guild_id: '900000000000000001',
+      channel_id: '900000000000000002',
+      message_id: '900000000000000003',
+    },
+    message_snapshots: [snapshot],
+  } as Partial<APIMessage>);
+  const transcripts = createTranscripts(fakeAdapter([forwarded]));
+  const transcript = await transcripts.fetch(CHANNEL_ID);
+
+  const href = 'https://discord.com/channels/900000000000000001/900000000000000002/900000000000000003';
+  assert.match(transcripts.render(transcript), new RegExp(`channel-name="Original message" href="${href}"`));
+  assert.match(transcripts.render(transcript, { locale: 'es' }), /channel-name="Mensaje original"/);
+});
+
+test('profiles carry the still image of the avatar decoration', async () => {
+  const decorated = { ...alice, avatar_decoration_data: { asset: 'a_user', sku_id: '1', expires_at: null } };
+  const transcripts = createTranscripts(fakeAdapter([message({ author: decorated })]));
+  const html = transcripts.render(await transcripts.fetch(CHANNEL_ID));
+
+  const start = html.indexOf('window.$discordMessage=') + 'window.$discordMessage='.length;
+  const config = JSON.parse(html.slice(start, html.indexOf(';</script>', start)));
+  assert.equal(
+    config.profiles[alice.id].avatarDecoration,
+    'https://cdn.discordapp.com/avatar-decoration-presets/a_user.png?size=96&passthrough=false'
+  );
+});
+
 test('locales and options change the document', async () => {
   const transcripts = createTranscripts(fakeAdapter([message({ content: 'hola' })]));
   const transcript = await transcripts.fetch(CHANNEL_ID);
 
   const es = transcripts.render(transcript, { locale: 'es', theme: 'light', title: 'Ticket #42' });
-  assert.match(es, /Se exportó 1 mensaje\./);
+  assert.match(es, /Se exportó 1 mensaje<span/);
   assert.match(es, /<title>Ticket #42<\/title>/);
   assert.match(es, /<discord-messages light-theme/);
 
   const custom = transcripts.render(transcript, { footer: 'Saved {number} message{s}', poweredBy: false });
-  assert.match(custom, /Saved 1 message /);
+  assert.match(custom, /Saved 1 message<span/);
   assert.ok(!custom.includes('Powered by'));
+});
+
+test('the favicon falls back to the Sweety logo when the guild has no icon', async () => {
+  const transcripts = createTranscripts(fakeAdapter([message({ content: 'x' })]));
+  const transcript = await transcripts.fetch(CHANNEL_ID);
+
+  assert.match(transcripts.render(transcript), /<link rel="icon" href="data:image\/svg\+xml,/);
+  const guild = { ...transcript, guild: { ...transcript.guild!, icon: 'abc' } };
+  assert.match(
+    transcripts.render(guild),
+    /<link rel="icon" href="https:\/\/cdn\.discordapp\.com\/icons\/[^"]+\/abc\.png/
+  );
+  assert.match(transcripts.render(transcript, { favicon: 'https://x.test/i.png' }), /href="https:\/\/x\.test\/i\.png"/);
+  assert.ok(!transcripts.render(transcript, { favicon: false }).includes('rel="icon"'));
+});
+
+test('the footer options turn each part on or off', async () => {
+  const transcripts = createTranscripts(fakeAdapter([message({ content: 'x' })]));
+  const transcript = await transcripts.fetch(CHANNEL_ID);
+  const footer = (options: { footer?: FooterOptions | string | false; poweredBy?: boolean }) =>
+    /<footer[^>]*>(.*?)<\/footer>/.exec(transcripts.render(transcript, options))?.[1];
+
+  const full = footer({})!;
+  assert.match(full, /Exported 1 message<span aria-hidden="true"> · <\/span><time datetime="[^"]+" data-local>/);
+  assert.match(full, /Powered by <a [^>]+><svg class="sweety-mark"/);
+
+  assert.doesNotMatch(footer({ footer: { date: false } })!, /<time| · /);
+  assert.match(footer({ footer: { text: false } })!, /<p class="sweety-footer-summary"><time /);
+  assert.equal(
+    footer({ footer: { date: false, poweredBy: false } }),
+    '<p class="sweety-footer-summary">Exported 1 message</p>'
+  );
+  assert.match(footer({ footer: 'Saved {count}' })!, /Saved 1<span/, 'a string is the text');
+  assert.doesNotMatch(footer({ poweredBy: false })!, /Powered by/, 'the old top-level poweredBy still works');
+  assert.equal(footer({ footer: false }), undefined, 'false hides the whole footer');
+  assert.equal(footer({ footer: { text: false, date: false, poweredBy: false } }), undefined);
+
+  const html = await transcripts.html(CHANNEL_ID, { footer: { date: false } });
+  assert.doesNotMatch(html, /<time /, 'html() passes the footer options to render');
 });
 
 test('attachment() wraps the html in the adapter file type', async () => {

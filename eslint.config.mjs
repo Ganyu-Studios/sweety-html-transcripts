@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import js from '@eslint/js';
 import { FlatCompat } from '@eslint/eslintrc';
+import jsdoc from 'eslint-plugin-jsdoc';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -45,6 +46,68 @@ export default defineConfig([
       '@typescript-eslint/switch-exhaustiveness-check': 'off',
       '@typescript-eslint/no-non-null-assertion': 'off',
       '@typescript-eslint/no-empty-object-type': 'off',
+    },
+  },
+  {
+    // Every declaration in the library is documented in a JSDoc block, with types.
+    files: ['src/**/*.{ts,tsx}'],
+    extends: [jsdoc.configs['flat/recommended-error']],
+    settings: { jsdoc: { mode: 'typescript' } },
+    rules: {
+      'jsdoc/multiline-blocks': ['error', { noSingleLineBlocks: true }],
+      // A blank line between the description and the tags, none between tags.
+      'jsdoc/tag-lines': ['error', 'never', { startLines: 1 }],
+      'jsdoc/require-jsdoc': [
+        'error',
+        {
+          publicOnly: false,
+          require: {
+            FunctionDeclaration: true,
+            MethodDefinition: true,
+            ClassDeclaration: true,
+            ArrowFunctionExpression: false,
+            FunctionExpression: false,
+          },
+          // Declarations, not callbacks or the members of inline object types.
+          contexts: [
+            'TSInterfaceDeclaration',
+            'TSTypeAliasDeclaration',
+            'TSEnumDeclaration',
+            'TSEnumMember',
+            'TSInterfaceBody > TSPropertySignature',
+            'TSInterfaceBody > TSMethodSignature',
+            'TSTypeAliasDeclaration > TSTypeLiteral > TSPropertySignature',
+            'PropertyDefinition',
+            'Program > VariableDeclaration',
+            'ExportNamedDeclaration > VariableDeclaration',
+          ],
+        },
+      ],
+      // Props and options are local interfaces whose properties are documented there, so a
+      // destructured parameter only needs its root @param.
+      'jsdoc/require-param': ['error', { checkDestructured: false }],
+      'jsdoc/check-param-names': ['error', { checkDestructured: false }],
+      'jsdoc/require-description': 'error',
+      'jsdoc/no-restricted-syntax': [
+        'error',
+        {
+          contexts: [
+            {
+              // Child selectors do not work here, so this covers every documented property.
+              context: 'TSPropertySignature',
+              comment: 'JsdocBlock:not(:has(JsdocTag[tag="type"]))',
+              message: 'Properties need a @type tag.',
+            },
+            {
+              context: 'PropertyDefinition',
+              comment: 'JsdocBlock:not(:has(JsdocTag[tag="type"]))',
+              message: 'Class properties need a @type tag.',
+            },
+          ],
+        },
+      ],
+      // TypeScript already checks that the names exist.
+      'jsdoc/no-undefined-types': 'off',
     },
   },
 ]);

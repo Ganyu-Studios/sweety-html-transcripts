@@ -3,7 +3,25 @@ import { parseDiscordEmoji } from '../../utils/utils';
 import type { Child } from '../jsx';
 import { h } from '../jsx';
 
-export function Reactions({ reactions }: { reactions: APIReaction[] | undefined }): Child {
+/**
+ * The props of {@link Reactions}.
+ */
+interface ReactionsProps {
+  /**
+   * The message's reactions.
+   *
+   * @type {APIReaction[] | undefined}
+   */
+  reactions: APIReaction[] | undefined;
+}
+
+/**
+ * A message's reactions.
+ *
+ * @param {ReactionsProps} props - The reactions.
+ * @returns {Child} The reactions, or nothing without any.
+ */
+export function Reactions({ reactions }: ReactionsProps): Child {
   if (!reactions || reactions.length === 0) return null;
 
   return (

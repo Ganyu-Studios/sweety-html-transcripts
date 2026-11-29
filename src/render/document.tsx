@@ -3,29 +3,78 @@ import { cdn } from '../utils/cdn';
 import { isDM } from '../utils/channels';
 import { stringifyForScript } from '../utils/utils';
 import type { RenderContext } from './context';
+import { SWEETY_ICON } from './icon';
 import type { Child } from './jsx';
 import { h, raw, renderChild } from './jsx';
-import { GOTO_SCRIPT } from './scripts';
+import { GOTO_SCRIPT, LOCAL_TIME_SCRIPT } from './scripts';
 import { STYLES } from './styles';
 
+/**
+ * The core version this package was built against, whose bundle client mode loads.
+ */
 const CORE_VERSION = devDependencies['@penwin/discord-components-core'].replace(/^[\^~]/, '');
+
+/**
+ * The jsDelivr URL of a core version.
+ *
+ * @param {string} version - The `@penwin/discord-components-core` version.
+ * @returns {string} The package's base URL.
+ */
 const cdnFor = (version: string): string => `https://cdn.jsdelivr.net/npm/@penwin/discord-components-core@${version}`;
 
-/** The HTML document around the rendered messages. */
+/**
+ * The props of {@link Document}.
+ */
+interface DocumentProps {
+  /**
+   * The render context.
+   *
+   * @type {RenderContext}
+   */
+  ctx: RenderContext;
+
+  /**
+   * The rendered messages.
+   *
+   * @type {string}
+   */
+  body: string;
+
+  /**
+   * Option data for select menus, if any appeared.
+   *
+   * @type {Record<string, unknown[]> | null}
+   */
+  selectMenus: Record<string, unknown[]> | null;
+
+  /**
+   * Extra markup at the end of the body.
+   *
+   * @type {Child[] | undefined}
+   */
+  afterBody?: Child[];
+
+  /**
+   * The core version whose bundle the page loads.
+   *
+   * @type {string | undefined}
+   */
+  coreVersion?: string;
+}
+
+/**
+ * The HTML document around the rendered messages.
+ *
+ * @param {DocumentProps} props - What goes in the document.
+ * @returns {string} The complete document.
+ */
 export function Document({
   ctx,
   body,
   selectMenus,
   afterBody = [],
   coreVersion = CORE_VERSION,
-}: {
-  ctx: RenderContext;
-  body: string;
-  selectMenus: Record<string, unknown[]> | null;
-  afterBody?: Child[];
-  /** The core version whose bundle the page loads. Server mode passes the one that rendered it. */
-  coreVersion?: string;
-}): string {
+}: DocumentProps): string {
   const { transcript, options } = ctx;
   const { channel, guild } = transcript;
   const base = (options.cdn ?? cdnFor(coreVersion)).replace(/\/$/, '');
@@ -37,7 +86,7 @@ export function Document({
         ? options.favicon
         : guild?.icon
           ? cdn.guildIcon(guild.id, guild.icon, { size: 32, extension: 'png' })
-          : undefined;
+          : SWEETY_ICON;
 
   const config = {
     profiles: ctx.profiles,
@@ -53,12 +102,13 @@ export function Document({
         <title>
           {options.title ?? (isDM(channel.type) ? ctx.locale.directMessages : (channel.name ?? channel.id))}
         </title>
-        {favicon && <link rel="icon" type="image/png" href={favicon} />}
+        {favicon && <link rel="icon" href={favicon} />}
         <link rel="stylesheet" href={`${base}/dist/bundle/styles/base.css`} />
         <style>{raw(STYLES)}</style>
         <script>{raw(`window.$discordMessage=${stringifyForScript(config)};`)}</script>
         {selectMenus && <script>{raw(`window.$discordSelectMenu=${stringifyForScript(selectMenus)};`)}</script>}
         <script>{raw(GOTO_SCRIPT)}</script>
+        <script>{raw(LOCAL_TIME_SCRIPT)}</script>
         <script type="module" src={`${base}/dist/bundle/index.mjs`}></script>
       </head>
       <body>

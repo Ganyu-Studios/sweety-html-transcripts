@@ -6,20 +6,80 @@ import { attachmentKind, attachmentLanguage, formatBytes } from '../../utils/fil
 import { hasFlag } from '../../utils/utils';
 import type { RenderContext } from '../context';
 
+/**
+ * One image or video of a media gallery.
+ */
 export interface GalleryItem {
+  /**
+   * The media URL, already replaced when images were saved.
+   *
+   * @type {string}
+   */
   media: string;
+
+  /**
+   * The media type, so videos play as videos.
+   *
+   * @type {string | null | undefined}
+   */
   mimeType?: string | null;
+
+  /**
+   * The width in pixels.
+   *
+   * @type {number | null | undefined}
+   */
   width?: number | null;
+
+  /**
+   * The height in pixels.
+   *
+   * @type {number | null | undefined}
+   */
   height?: number | null;
+
+  /**
+   * The alt text.
+   *
+   * @type {string | null | undefined}
+   */
   description?: string | null;
+
+  /**
+   * Whether it is hidden behind a spoiler.
+   *
+   * @type {boolean | undefined}
+   */
   spoiler?: boolean;
+}
+
+/**
+ * The props of {@link MediaGallery}.
+ */
+interface MediaGalleryProps {
+  /**
+   * The images and videos.
+   *
+   * @type {GalleryItem[]}
+   */
+  items: GalleryItem[];
+
+  /**
+   * The slot of the parent component it goes in.
+   *
+   * @type {string | undefined}
+   */
+  slot?: string;
 }
 
 /**
  * A media gallery. `size` and each item's slot are written into the markup, so the layout is right
  * before (or without) the component counting its children in the browser.
+ *
+ * @param {MediaGalleryProps} props - The gallery.
+ * @returns {Child} The gallery, or nothing without items.
  */
-export function MediaGallery({ items, slot }: { items: GalleryItem[]; slot?: string }): Child {
+export function MediaGallery({ items, slot }: MediaGalleryProps): Child {
   const shown = items.slice(0, 10);
   if (shown.length === 0) return null;
 
@@ -40,13 +100,32 @@ export function MediaGallery({ items, slot }: { items: GalleryItem[]; slot?: str
   );
 }
 
-export function Attachments({
-  ctx,
-  message,
-}: {
+/**
+ * The props of {@link Attachments}.
+ */
+interface AttachmentsProps {
+  /**
+   * The render context.
+   *
+   * @type {RenderContext}
+   */
   ctx: RenderContext;
+
+  /**
+   * The message or forwarded snapshot.
+   *
+   * @type {APIMessage | APIMessageSnapshotFields}
+   */
   message: APIMessage | APIMessageSnapshotFields;
-}): Child {
+}
+
+/**
+ * A message's attachments: images and videos as a gallery, then audio, voice messages and files.
+ *
+ * @param {AttachmentsProps} props - The message.
+ * @returns {Child} The attachments, or nothing without any.
+ */
+export function Attachments({ ctx, message }: AttachmentsProps): Child {
   if (message.attachments.length === 0) return null;
 
   const gallery: GalleryItem[] = [];
@@ -81,7 +160,39 @@ export function Attachments({
   );
 }
 
-function Attachment({ ctx, attachment, voice }: { ctx: RenderContext; attachment: APIAttachment; voice: boolean }) {
+/**
+ * The props of {@link Attachment}.
+ */
+interface AttachmentProps {
+  /**
+   * The render context.
+   *
+   * @type {RenderContext}
+   */
+  ctx: RenderContext;
+
+  /**
+   * The attachment.
+   *
+   * @type {APIAttachment}
+   */
+  attachment: APIAttachment;
+
+  /**
+   * Whether the message is a voice message.
+   *
+   * @type {boolean}
+   */
+  voice: boolean;
+}
+
+/**
+ * One attachment that is not an image or video.
+ *
+ * @param {AttachmentProps} props - The attachment.
+ * @returns {Child} A voice message, an audio player, a text preview or a file.
+ */
+function Attachment({ ctx, attachment, voice }: AttachmentProps): Child {
   if (voice) {
     return (
       <discord-voice-message href={attachment.url} waveform={attachment.waveform} duration={attachment.duration_secs} />

@@ -1,5 +1,8 @@
 import type { Locale } from './types';
 
+/**
+ * The Spanish strings.
+ */
 export const es: Locale = {
   directMessages: 'Mensajes directos',
   unknownRecipient: 'Destinatario desconocido',
@@ -10,8 +13,9 @@ export const es: Locale = {
     category: 'Canal de categoría.',
     directMessages: 'Este es el comienzo de tu historial de mensajes directos.',
   },
-  footer: { one: 'Se exportó {count} mensaje.', other: 'Se exportaron {count} mensajes.' },
-  poweredBy: 'Hecho con {name}.',
+  footer: { one: 'Se exportó {count} mensaje', other: 'Se exportaron {count} mensajes' },
+  poweredBy: 'Hecho con {name}',
+  originalMessage: 'Mensaje original',
   reply: {
     notLoaded: 'El mensaje original fue eliminado.',
     attachment: 'Haz clic para ver el archivo adjunto',

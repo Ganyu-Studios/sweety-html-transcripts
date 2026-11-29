@@ -1,42 +1,41 @@
 /**
- * The part both bot generators share: read the settings from `.env`, fetch the channel, render it
- * and either send it back to the channel or write it to disk, timing each phase.
+ * The settings the CLI hands each generator, and the part both bot generators share: fetch the
+ * channel, render it and either send it back to the channel or write it to disk, timing each phase.
  */
 import { writeFile } from 'node:fs/promises';
-import type { LocaleName, RenderOptions, TranscriptAdapter } from '../../src';
+import type { RenderOptions, TranscriptAdapter } from '../../src';
 import { createTranscripts } from '../../src';
 
+/**
+ * What the bot generators run with, from the CLI flags and `.env`.
+ */
 export interface GeneratorSettings {
+  /** The channel to export. */
   channelId: string;
+  /** Newest messages to fetch, -1 for the whole channel. */
   limit: number;
-  /** SSR=true renders on the server (mode: 'server'). */
-  ssr: boolean;
-  /** SEND_TRANSCRIPT_TEST=false writes OUTPUT instead of sending to the channel. */
+  /** Send the HTML back to the channel rather than writing {@link GeneratorSettings.output}. */
   send: boolean;
+  /** Where to write the HTML when not sending. */
   output: string;
+  /** Print the library's debug log. */
+  debug: boolean;
+  /** The render options, including the mode. */
   render: RenderOptions;
 }
 
-const flag = (value: string | undefined): boolean => value === 'true' || value === '1';
-
-export function readSettings(): GeneratorSettings {
-  const channelId = process.env.CHANNEL;
-  if (!channelId) throw new Error('Set CHANNEL in .env (see .env.example).');
-
-  const ssr = flag(process.env.SSR);
-
-  return {
-    channelId,
-    limit: Number(process.env.LIMIT ?? 30),
-    ssr,
-    send: process.env.SEND_TRANSCRIPT_TEST !== 'false',
-    output: process.env.OUTPUT ?? './index.html',
-    render: {
-      mode: ssr ? 'server' : 'client',
-      theme: process.env.THEME === 'light' ? 'light' : 'dark',
-      locale: (process.env.LOCALE as LocaleName | undefined) ?? 'en',
-    },
-  };
+/**
+ * What the sample generator runs with.
+ */
+export interface SampleSettings {
+  /** The folder the HTML files and transcript.json go to. */
+  outDir: string;
+  /** How many copies of the sample messages to render. */
+  repeat: number;
+  /** The modes to render, one file each. */
+  modes: NonNullable<RenderOptions['mode']>[];
+  /** The other render options. */
+  render: Omit<RenderOptions, 'mode'>;
 }
 
 /** Wrap an adapter to count the API requests a transcript takes. */
@@ -51,16 +50,17 @@ function counting<A extends TranscriptAdapter<unknown>>(adapter: A): A & { calls
 
 /**
  * Run one transcript through the new API: fetch, render, then send or save.
+ * @param settings - What to fetch and how to render it
  * @param adapter - The library adapter
  * @param sendFile - Sends the file the adapter made to the channel
  * @param log - Where to print progress
  */
 export async function generate<A extends TranscriptAdapter<unknown>>(
+  settings: GeneratorSettings,
   adapter: A,
   sendFile: (channelId: string, file: ReturnType<NonNullable<A['file']>>) => Promise<unknown>,
   log: (message: string) => void = console.info
 ): Promise<void> {
-  const settings = readSettings();
   const counted = counting(adapter);
   const transcripts = createTranscripts(counted);
 
@@ -74,7 +74,7 @@ export async function generate<A extends TranscriptAdapter<unknown>>(
   started = performance.now();
   const html = await transcripts.render(transcript, settings.render);
   log(
-    `Rendered (${settings.ssr ? 'server' : 'client'} mode) ${(html.length / 1024).toFixed(0)}KB in ${(performance.now() - started).toFixed(0)}ms`
+    `Rendered (${settings.render.mode ?? 'client'} mode) ${(html.length / 1024).toFixed(0)}KB in ${(performance.now() - started).toFixed(0)}ms`
   );
 
   if (settings.send) {

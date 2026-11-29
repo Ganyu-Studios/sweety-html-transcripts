@@ -8,7 +8,9 @@ import type { Transcript } from './model';
 import type { AttachmentOptions, HtmlOptions, Transcripts, TranscriptsDefaults } from './transcripts';
 import { createTranscripts } from './transcripts';
 
-/** `createTranscripts` bound to a seyfert client, as the plugin installs it on `client.transcripts`. */
+/**
+ * `createTranscripts` bound to a seyfert client, as the plugin installs it on `client.transcripts`.
+ */
 export type SeyfertTranscripts = Transcripts<TranscriptAdapter<SeyfertFile>>;
 
 /**
@@ -16,17 +18,52 @@ export type SeyfertTranscripts = Transcripts<TranscriptAdapter<SeyfertFile>>;
  * installs them on `ctx.transcripts`. For any other channel, use `ctx.client.transcripts`.
  */
 export interface ChannelTranscripts {
-  /** The channel these methods work on: the one the interaction or message came from. */
+  /**
+   * The channel these methods work on: the one the interaction or message came from.
+   *
+   * @type {string}
+   */
   readonly channelId: string;
-  /** Fetch and render this channel, wrapped as a file ready to send. */
+
+  /**
+   * Fetch and render this channel, wrapped as a file ready to send.
+   *
+   * @param {AttachmentOptions} [options] - What to fetch, how to render it and the file name.
+   * @returns {Promise<SeyfertFile>} The file.
+   */
   attachment(options?: AttachmentOptions): Promise<SeyfertFile>;
-  /** Fetch and render this channel. */
+
+  /**
+   * Fetch and render this channel.
+   *
+   * @param {HtmlOptions} [options] - What to fetch and how to render it.
+   * @returns {Promise<string>} The HTML.
+   */
   html(options?: HtmlOptions): Promise<string>;
-  /** Fetch and render this channel to a Buffer. */
+
+  /**
+   * Fetch and render this channel to a Buffer.
+   *
+   * @param {HtmlOptions} [options] - What to fetch and how to render it.
+   * @returns {Promise<Buffer>} The HTML as a buffer.
+   */
   buffer(options?: HtmlOptions): Promise<Buffer>;
-  /** Fetch this channel into a JSON-serializable {@link Transcript}. */
+
+  /**
+   * Fetch this channel into a JSON-serializable {@link Transcript}.
+   *
+   * @param {FetchOptions} [options] - What to fetch, and how.
+   * @returns {Promise<Transcript>} The transcript.
+   */
   fetch(options?: FetchOptions): Promise<Transcript>;
-  /** Build a {@link Transcript} of this channel from messages you already have. */
+
+  /**
+   * Build a {@link Transcript} of this channel from messages you already have.
+   *
+   * @param {Iterable<MessageInput>} messages - The messages.
+   * @param {FetchOptions} [options] - What else to fetch, and how.
+   * @returns {Promise<Transcript>} The transcript.
+   */
   fromMessages(messages: Iterable<MessageInput>, options?: FetchOptions): Promise<Transcript>;
 }
 
@@ -36,13 +73,27 @@ export interface ChannelTranscripts {
  */
 export interface TranscriptsPluginOptions extends TranscriptsDefaults, SeyfertAdapterOptions {}
 
-/** What the plugin adds to the client. */
+/**
+ * What the plugin adds to the client.
+ */
 export interface TranscriptsPluginExtension {
+  /**
+   * The transcript methods, bound to the client.
+   *
+   * @type {SeyfertTranscripts}
+   */
   transcripts: SeyfertTranscripts;
 }
 
-/** What the plugin adds to command, component and modal contexts. */
+/**
+ * What the plugin adds to command, component and modal contexts.
+ */
 export interface TranscriptsPluginContext {
+  /**
+   * The transcript methods, bound to the context's channel.
+   *
+   * @type {ChannelTranscripts}
+   */
   transcripts: ChannelTranscripts;
 }
 
@@ -52,13 +103,22 @@ export interface TranscriptsPluginContext {
  * - An interaction carries the channel itself as a `channel` property.
  * - A message (prefix commands) has `channelId`, and `channel()` is a method that fetches the
  *   channel. That method is never called here, since binding a context must not hit the API.
+ *
+ * @param {PluginContextInteraction} source - The interaction or message the context is for.
+ * @returns {string | undefined} The channel ID, or `undefined` when the source has none.
  */
 function contextChannelId(source: PluginContextInteraction): string | undefined {
   if ('channelId' in source && typeof source.channelId === 'string') return source.channelId;
   return typeof source.channel === 'object' ? source.channel.id : undefined;
 }
 
-/** Bind the client's transcript methods to one channel. */
+/**
+ * Bind the client's transcript methods to one channel.
+ *
+ * @param {SeyfertTranscripts} transcripts - The client's methods.
+ * @param {string | undefined} channelId - The channel, if the context has one.
+ * @returns {ChannelTranscripts} The bound methods. Without a channel, each one rejects.
+ */
 function forChannel(transcripts: SeyfertTranscripts, channelId: string | undefined): ChannelTranscripts {
   const channel = (): string => {
     if (!channelId)
@@ -88,6 +148,8 @@ function forChannel(transcripts: SeyfertTranscripts, channelId: string | undefin
  * Needs seyfert 5 or later. The package never imports seyfert at runtime; this module only uses
  * its types.
  *
+ * @param {TranscriptsPluginOptions} [options] - Defaults for every transcript, and `cache`.
+ * @returns {SeyfertPlugin<TranscriptsPluginExtension, TranscriptsPluginContext>} The plugin, for `definePlugins`.
  * @example
  * import { Client, definePlugins } from 'seyfert';
  * import { transcriptsPlugin } from 'sweety-html-transcripts/plugin';

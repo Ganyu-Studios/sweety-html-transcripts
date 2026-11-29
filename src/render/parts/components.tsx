@@ -8,6 +8,9 @@ import { MediaGallery } from './attachments';
 import { Content, ContentKind } from './content';
 import type { RenderContext } from '../context';
 
+/**
+ * The component library's name for each button style.
+ */
 const BUTTON_STYLES: Record<ButtonStyle, string> = {
   [ButtonStyle.Primary]: 'primary',
   [ButtonStyle.Secondary]: 'secondary',
@@ -17,13 +20,32 @@ const BUTTON_STYLES: Record<ButtonStyle, string> = {
   [ButtonStyle.Premium]: 'premium',
 };
 
-export function Components({
-  ctx,
-  components,
-}: {
+/**
+ * The props of {@link Components}.
+ */
+interface ComponentsProps {
+  /**
+   * The render context.
+   *
+   * @type {RenderContext}
+   */
   ctx: RenderContext;
+
+  /**
+   * The message's components.
+   *
+   * @type {(APIMessageTopLevelComponent | APIMessageComponent)[]}
+   */
   components: (APIMessageTopLevelComponent | APIMessageComponent)[];
-}): Child {
+}
+
+/**
+ * A message's components: action rows, and the Components V2 layout.
+ *
+ * @param {ComponentsProps} props - The components.
+ * @returns {Child} The components, or nothing without any.
+ */
+export function Components({ ctx, components }: ComponentsProps): Child {
   if (components.length === 0) return null;
 
   return (
@@ -37,13 +59,32 @@ export function Components({
   );
 }
 
-function Component({
-  ctx,
-  component,
-}: {
+/**
+ * The props of {@link Component}.
+ */
+interface ComponentProps {
+  /**
+   * The render context.
+   *
+   * @type {RenderContext}
+   */
   ctx: RenderContext;
+
+  /**
+   * The component.
+   *
+   * @type {APIMessageTopLevelComponent | APIMessageComponent}
+   */
   component: APIMessageTopLevelComponent | APIMessageComponent;
-}): Child {
+}
+
+/**
+ * One component, and its children.
+ *
+ * @param {ComponentProps} props - The component.
+ * @returns {Child} The component's markup, or nothing for a type it does not draw.
+ */
+function Component({ ctx, component }: ComponentProps): Child {
   const children = (items: (APIMessageTopLevelComponent | APIMessageComponent)[]): Child =>
     items.map((item) => <Component ctx={ctx} component={item} />);
 
