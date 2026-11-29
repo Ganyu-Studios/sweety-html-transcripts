@@ -162,6 +162,51 @@ test('a forwarded message passes the author and time to the media viewer', async
   );
 });
 
+test('a forward from a server the bot is not in still links the original message', async () => {
+  const snapshot = {
+    message: {
+      type: 0,
+      content: 'from elsewhere',
+      timestamp: '2025-04-26T21:44:21.697Z',
+      edited_timestamp: null,
+      flags: 0,
+      mentions: [],
+      mention_roles: [],
+      attachments: [],
+      embeds: [],
+      components: [],
+    },
+  };
+  const forwarded = message({
+    message_reference: {
+      type: 1,
+      guild_id: '900000000000000001',
+      channel_id: '900000000000000002',
+      message_id: '900000000000000003',
+    },
+    message_snapshots: [snapshot],
+  } as Partial<APIMessage>);
+  const transcripts = createTranscripts(fakeAdapter([forwarded]));
+  const transcript = await transcripts.fetch(CHANNEL_ID);
+
+  const href = 'https://discord.com/channels/900000000000000001/900000000000000002/900000000000000003';
+  assert.match(transcripts.render(transcript), new RegExp(`channel-name="Original message" href="${href}"`));
+  assert.match(transcripts.render(transcript, { locale: 'es' }), /channel-name="Mensaje original"/);
+});
+
+test('profiles carry the still image of the avatar decoration', async () => {
+  const decorated = { ...alice, avatar_decoration_data: { asset: 'a_user', sku_id: '1', expires_at: null } };
+  const transcripts = createTranscripts(fakeAdapter([message({ author: decorated })]));
+  const html = transcripts.render(await transcripts.fetch(CHANNEL_ID));
+
+  const start = html.indexOf('window.$discordMessage=') + 'window.$discordMessage='.length;
+  const config = JSON.parse(html.slice(start, html.indexOf(';</script>', start)));
+  assert.equal(
+    config.profiles[alice.id].avatarDecoration,
+    'https://cdn.discordapp.com/avatar-decoration-presets/a_user.png?size=96&passthrough=false'
+  );
+});
+
 test('locales and options change the document', async () => {
   const transcripts = createTranscripts(fakeAdapter([message({ content: 'hola' })]));
   const transcript = await transcripts.fetch(CHANNEL_ID);

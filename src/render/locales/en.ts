@@ -15,6 +15,7 @@ export const en: Locale = {
   },
   footer: { one: 'Exported {count} message', other: 'Exported {count} messages' },
   poweredBy: 'Powered by {name}',
+  originalMessage: 'Original message',
   reply: {
     notLoaded: 'Original message was deleted.',
     attachment: 'Click to see attachment',

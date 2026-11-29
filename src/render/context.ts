@@ -197,6 +197,13 @@ export interface Profile {
   avatar?: string;
 
   /**
+   * The avatar decoration URL.
+   *
+   * @type {string | undefined}
+   */
+  avatarDecoration?: string;
+
+  /**
    * The color of the member's highest colored role, as a hex string.
    *
    * @type {string | undefined}
@@ -387,6 +394,17 @@ export class RenderContext {
   }
 
   /**
+   * The avatar decoration a user shows here: the member's own, else the user's.
+   *
+   * @param {Pick<APIUser, 'id' | 'avatar_decoration_data'>} user - The user.
+   * @returns {string | undefined} The decoration URL, if the user has one.
+   */
+  public avatarDecoration(user: Pick<APIUser, 'id' | 'avatar_decoration_data'>): string | undefined {
+    const asset = (this.member(user.id)?.avatar_decoration_data ?? user.avatar_decoration_data)?.asset;
+    return asset ? cdn.avatarDecoration(asset) : undefined;
+  }
+
+  /**
    * Register a user as a profile, so components can reference it by ID.
    *
    * @param {string} userId - The user ID.
@@ -404,6 +422,7 @@ export class RenderContext {
     this.profiles[userId] = {
       author: this.displayName(user),
       avatar: this.avatar(user),
+      avatarDecoration: this.avatarDecoration(user),
       roleColor: this.roleColor(userId),
       roleIcon: role?.icon ? cdn.roleIcon(role.id, role.icon, { size: 32 }) : undefined,
       roleName: role?.name,

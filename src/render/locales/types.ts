@@ -197,6 +197,14 @@ export interface Locale {
   poweredBy: string;
 
   /**
+   * The link under a forwarded message whose channel is unknown, such as a forward from a server
+   * the bot is not in. It points at the original message.
+   *
+   * @type {string}
+   */
+  originalMessage: string;
+
+  /**
    * Reply previews.
    *
    * @type {ReplyStrings}

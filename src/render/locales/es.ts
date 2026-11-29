@@ -15,6 +15,7 @@ export const es: Locale = {
   },
   footer: { one: 'Se exportó {count} mensaje', other: 'Se exportaron {count} mensajes' },
   poweredBy: 'Hecho con {name}',
+  originalMessage: 'Mensaje original',
   reply: {
     notLoaded: 'El mensaje original fue eliminado.',
     attachment: 'Haz clic para ver el archivo adjunto',

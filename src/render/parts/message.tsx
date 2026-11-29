@@ -267,11 +267,17 @@ function Forwarded({ ctx, message, snapshot, index }: ForwardedProps): Child {
   const guildId = reference?.type === MessageReferenceType.Forward ? reference.guild_id : undefined;
   const guild = guildId ? (guildId === ctx.guildId ? ctx.transcript.guild : ctx.transcript.guilds[guildId]) : null;
   const channel = reference ? ctx.transcript.channels[reference.channel_id] : undefined;
+  // The IDs are enough to link the original even when the bot cannot see its server or channel.
+  const href =
+    reference?.message_id && reference.channel_id
+      ? `https://discord.com/channels/${reference.guild_id ?? '@me'}/${reference.channel_id}/${reference.message_id}`
+      : undefined;
 
   return (
     <discord-forwarded-message
       guild-icon={guild?.icon ? cdn.guildIcon(guild.id, guild.icon, { size: 32, extension: 'png' }) : undefined}
-      channel-name={channel?.name ?? undefined}
+      channel-name={channel?.name ?? (href ? ctx.locale.originalMessage : undefined)}
+      href={href}
       timestamp={snapshot.timestamp}
       is-same-guild={guildId === ctx.guildId}
     >

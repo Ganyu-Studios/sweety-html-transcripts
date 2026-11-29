@@ -140,13 +140,19 @@ export class BaseCDN {
   }
 
   /**
-   * An avatar decoration.
+   * An avatar decoration, as the still image Discord shows until the avatar is hovered.
    *
    * @param {string} avatarDecorationDataAsset - The decoration's asset hash.
+   * @param {ImageSize} [size] - The size in pixels.
    * @returns {string} The URL.
    */
-  avatarDecoration(avatarDecorationDataAsset: string): string {
-    return this.makeURL(['avatar-decoration-presets', avatarDecorationDataAsset], { extension: ImageFormat.PNG });
+  avatarDecoration(avatarDecorationDataAsset: string, size: ImageSize = 96): string {
+    const url = new URL(
+      this.makeURL(['avatar-decoration-presets', avatarDecorationDataAsset], { extension: ImageFormat.PNG, size })
+    );
+    // Animated decorations are APNGs; passthrough=false asks for their first frame.
+    url.searchParams.set('passthrough', 'false');
+    return url.toString();
   }
 
   /**
