@@ -123,7 +123,10 @@ interface ProfileIdentity {
 function identity(ctx: RenderContext, message: APIMessage): WebhookIdentity | ProfileIdentity {
   const author = message.author;
   // Webhook messages carry their own name and avatar per message, so they are not shared profiles.
-  return message.webhook_id
+  // Interaction responses also come through a webhook, but one whose ID is the application's: they
+  // are the bot's own messages, with its nickname, roles and verified badge.
+  const isWebhook = Boolean(message.webhook_id) && message.webhook_id !== message.application_id;
+  return isWebhook
     ? { author: author.username, avatar: ctx.avatar(author), bot: true }
     : { profile: ctx.profile(author.id) };
 }
@@ -207,7 +210,7 @@ function Reply({ ctx, message }: MessageProps): Child {
 }
 
 /**
- * The "used /command" line above a slash command response.
+ * The "used command" line above a command response.
  *
  * @param {MessageProps} props - The message.
  * @returns {Child} The line, or nothing when the message is not a command response.
@@ -217,9 +220,20 @@ function Command({ ctx, message }: MessageProps): Child {
   if (metadata?.type !== InteractionType.ApplicationCommand) return null;
 
   const name = (metadata as { name?: string }).name ?? message.interaction?.name;
+  // Discord writes a user command as "used Get Avatar > target"; a slash command's name, without
+  // the slash, goes in a pill.
+  const target = 'target_user' in metadata ? metadata.target_user : undefined;
 
-  return (
-    <discord-command slot="reply" profile={ctx.profile(metadata.user.id)} command={name ? `/${name}` : undefined} />
+  return target ? (
+    <discord-command
+      slot="reply"
+      profile={ctx.profile(metadata.user.id)}
+      type="user_command"
+      command={name}
+      context-user-profile={ctx.profile(target.id)}
+    />
+  ) : (
+    <discord-command slot="reply" profile={ctx.profile(metadata.user.id)} command={name} />
   );
 }
 

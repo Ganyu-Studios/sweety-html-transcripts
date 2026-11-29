@@ -16,7 +16,7 @@ import {
   TRANSCRIPT_VERSION,
 } from '../../src';
 import { h, raw, renderChild } from '../../src/render/jsx';
-import { alice, bob, CHANNEL_ID, fakeAdapter, GUILD_ID, message, moderator } from '../fixtures';
+import { alice, bob, bot, CHANNEL_ID, fakeAdapter, GUILD_ID, message, moderator } from '../fixtures';
 
 test('jsx escapes text and attributes, and only raw() bypasses it', () => {
   const html = renderChild(
@@ -205,6 +205,51 @@ test('profiles carry the still image of the avatar decoration', async () => {
     config.profiles[alice.id].avatarDecoration,
     'https://cdn.discordapp.com/avatar-decoration-presets/a_user.png?size=96&passthrough=false'
   );
+});
+
+test('a command response is the bot itself, and a user command names its target', async () => {
+  const verifiedBot = { ...bot, discriminator: '4166', public_flags: 1 << 16 };
+  const response = (name: string, commandType: number, extra: object) =>
+    message({
+      author: verifiedBot,
+      webhook_id: verifiedBot.id,
+      application_id: verifiedBot.id,
+      interaction_metadata: {
+        id: '1',
+        type: 2,
+        user: alice,
+        authorizing_integration_owners: {},
+        name,
+        command_type: commandType,
+        ...extra,
+      },
+    } as Partial<APIMessage>);
+  const slash = response('help', 1, {});
+  const userCommand = response('Get Avatar', 2, { target_user: bob });
+  const transcripts = createTranscripts(
+    fakeAdapter([slash, userCommand], { [bot.id]: { nick: 'helper [/]', roles: [] } })
+  );
+  const transcript = await transcripts.fetch(CHANNEL_ID);
+  const html = transcripts.render(transcript);
+
+  assert.ok(transcript.users[bob.id], 'the target user is part of the transcript');
+  assert.match(html, new RegExp(`<discord-message id="m-${slash.id}" profile="${bot.id}"`), 'not a webhook identity');
+  assert.match(html, new RegExp(`"${bot.id}":\\{"author":"helper \\[/\\]"[^}]*"bot":true,"verified":true`));
+  assert.match(html, new RegExp(`<discord-command slot="reply" profile="${alice.id}" command="help">`));
+  assert.match(
+    html,
+    new RegExp(
+      `<discord-command slot="reply" profile="${alice.id}" type="user_command" command="Get Avatar" context-user-profile="${bob.id}">`
+    )
+  );
+});
+
+test('a real webhook keeps its own name and avatar', async () => {
+  const hook = message({ author: { ...bot, username: 'Spidey Bot' }, webhook_id: '999' } as Partial<APIMessage>);
+  const transcripts = createTranscripts(fakeAdapter([hook]));
+  const html = transcripts.render(await transcripts.fetch(CHANNEL_ID));
+
+  assert.match(html, new RegExp(`<discord-message id="m-${hook.id}" author="Spidey Bot" avatar="[^"]+" bot`));
 });
 
 test('locales and options change the document', async () => {

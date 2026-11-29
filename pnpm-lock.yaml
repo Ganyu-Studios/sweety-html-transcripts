@@ -205,8 +205,8 @@ importers:
         specifier: ^10.0.1
         version: 10.0.1(eslint@10.16.0)
       '@penwin/discord-components-core':
-        specifier: 4.7.4
-        version: 4.7.4(@types/node@26.6.11)
+        specifier: 4.7.5
+        version: 4.7.5(@types/node@26.6.11)
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11
@@ -730,8 +730,8 @@ packages:
   '@parse5/tools@0.3.0':
     resolution: {integrity: sha512-zxRyTHkqb7WQMV8kTNBKWb1BeOFUKXBXTBWuxg9H9hfvQB3IwP6Iw2U75Ia5eyRxPNltmY7E8YAlz6zWwUnjKg==}
 
-  '@penwin/discord-components-core@4.7.4':
-    resolution: {integrity: sha512-XAkk/Sg1n5Cmc1+G4zAkGqEYGRuDkMjz9R7PFCQcus/9fP87Audhn3LWR6ZJDVqxGLkMMxpfMrNunEdrQNxjYg==}
+  '@penwin/discord-components-core@4.7.5':
+    resolution: {integrity: sha512-VIgejoRv7+sl1CowwQQAyaQdaTAcX3vuVxfX701EwAmNmZqNPXcu8tUMSIovh0ao0xY2OTzxJHmJ7kF4pXXhnQ==}
     engines: {node: '>=v18'}
 
   '@popperjs/core@2.11.8':
@@ -1818,7 +1818,7 @@ snapshots:
     dependencies:
       parse5: 7.3.0
 
-  '@penwin/discord-components-core@4.7.4(@types/node@26.6.11)':
+  '@penwin/discord-components-core@4.7.5(@types/node@26.6.11)':
     dependencies:
       '@lit-labs/ssr': 4.1.0(@types/node@26.6.11)
       '@lit/context': 1.1.6

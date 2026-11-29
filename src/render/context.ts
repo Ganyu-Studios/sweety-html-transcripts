@@ -362,16 +362,14 @@ export class RenderContext {
   }
 
   /**
-   * Nickname, then global name, then username — what Discord shows next to a message.
+   * Nickname, then global name, then username — what Discord shows next to a message. Discord no
+   * longer shows the discriminator that bots and older accounts still have.
    *
-   * @param {Pick<APIUser, 'id' | 'username' | 'discriminator' | 'global_name'>} user - The user.
+   * @param {Pick<APIUser, 'id' | 'username' | 'global_name'>} user - The user.
    * @returns {string} The name to show.
    */
-  public displayName(user: Pick<APIUser, 'id' | 'username' | 'discriminator' | 'global_name'>): string {
-    const nick = this.member(user.id)?.nick;
-    if (nick) return nick;
-    if (user.global_name) return user.global_name;
-    return user.discriminator && user.discriminator !== '0' ? `${user.username}#${user.discriminator}` : user.username;
+  public displayName(user: Pick<APIUser, 'id' | 'username' | 'global_name'>): string {
+    return this.member(user.id)?.nick || user.global_name || user.username;
   }
 
   /**

@@ -287,6 +287,10 @@ async function resolveWith(
       for (const user of body.mentions ?? []) addUser(user);
     }
     addUser(message.interaction_metadata?.user);
+    // A user command names who it was run on, shown after the command name.
+    if (message.interaction_metadata && 'target_user' in message.interaction_metadata) {
+      addUser(message.interaction_metadata.target_user);
+    }
 
     const text = JSON.stringify([message.content, message.embeds, message.components, message.message_snapshots]);
     for (const [kind, pattern] of Object.entries(MENTION_PATTERNS) as [keyof typeof mentioned, RegExp][]) {
