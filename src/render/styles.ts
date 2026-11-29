@@ -1,4 +1,6 @@
-/** Page styles written into the transcript, around the components. */
+/**
+ * Page styles written into the transcript, around the components.
+ */
 export const STYLES = `body { margin: 0; min-height: 100vh; }
 discord-messages { min-height: 100vh; }
 .sweety-footer { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 24px 16px 0; padding: 20px 0 32px; border-top: 1px solid #3f4147; text-align: center; font-size: 14px; line-height: 1.4; color: #b5bac1; }

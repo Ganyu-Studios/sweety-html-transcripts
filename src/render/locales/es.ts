@@ -1,5 +1,8 @@
 import type { Locale } from './types';
 
+/**
+ * The Spanish strings.
+ */
 export const es: Locale = {
   directMessages: 'Mensajes directos',
   unknownRecipient: 'Destinatario desconocido',

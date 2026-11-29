@@ -5,34 +5,117 @@ import type { TranscriptAdapter, TranscriptCache } from './types';
 import { cleanQuery, rememberMisses } from './types';
 
 /**
+ * The options of a seyfert REST request.
+ */
+interface SeyfertRequestOptions {
+  /**
+   * Query parameters.
+   *
+   * @type {Record<string, string> | undefined}
+   */
+  query?: Record<string, string>;
+}
+
+/**
+ * The part of seyfert's REST manager the adapter uses.
+ */
+interface SeyfertRest {
+  /**
+   * Makes an API request.
+   *
+   * @template T - The shape of the response body.
+   * @param {'GET'} method - The HTTP method; only GET is used.
+   * @param {`/${string}`} url - The route.
+   * @param {SeyfertRequestOptions} [options] - Query parameters.
+   * @returns {Promise<T>} The response body.
+   */
+  request<T>(method: 'GET', url: `/${string}`, options?: SeyfertRequestOptions): Promise<T>;
+}
+
+/**
  * The parts of a seyfert `Client` the adapter uses. Typed structurally so this module never
  * imports seyfert, and any client exposing `rest.request` works.
  */
 export interface SeyfertClientLike {
-  rest: {
-    request<T>(method: 'GET', url: `/${string}`, options?: { query?: Record<string, string> }): Promise<T>;
-  };
-  /** seyfert's cache. Its resources already store raw API objects. */
+  /**
+   * seyfert's REST manager, which every message request goes through.
+   *
+   * @type {SeyfertRest}
+   */
+  rest: SeyfertRest;
+
+  /**
+   * seyfert's cache. Its resources already store raw API objects.
+   *
+   * @type {unknown}
+   */
   cache?: unknown;
-  /** seyfert's shorters (`client.members`, `client.channels`…), used for their `raw` methods. */
+
+  /**
+   * The channels shorter, used for its `raw` method.
+   *
+   * @type {unknown}
+   */
   channels?: unknown;
+
+  /**
+   * The guilds shorter, used for its `raw` method.
+   *
+   * @type {unknown}
+   */
   guilds?: unknown;
+
+  /**
+   * The roles shorter, used for its `listRaw` method.
+   *
+   * @type {unknown}
+   */
   roles?: unknown;
+
+  /**
+   * The members shorter, used for its `raw` method.
+   *
+   * @type {unknown}
+   */
   members?: unknown;
+
+  /**
+   * The users shorter, used for its `raw` method.
+   *
+   * @type {unknown}
+   */
   users?: unknown;
 }
 
-/** seyfert's `RawFile`, accepted in `files`. */
+/**
+ * seyfert's `RawFile`, accepted in `files`.
+ */
 export interface SeyfertFile {
+  /**
+   * The file contents.
+   *
+   * @type {Buffer}
+   */
   data: Buffer;
+
+  /**
+   * The file name.
+   *
+   * @type {string}
+   */
   filename: string;
 }
 
+/**
+ * Options for the {@link seyfert} adapter.
+ */
 export interface SeyfertAdapterOptions {
   /**
    * Look channels, guilds, roles, members and users up through seyfert: its cache first, then its
    * own request, which it stores in the cache for the next transcript. `false` asks the API
    * directly every time.
+   *
+   * @type {boolean | undefined}
    * @default true
    */
   cache?: boolean;
@@ -52,6 +135,9 @@ type SeyfertParts = Partial<Pick<UsingClient, 'cache' | 'channels' | 'guilds' | 
  *
  * The client is read on every call, not captured: seyfert can replace `client.cache` after the
  * adapter exists (`setServices`, or when a plugin creates the adapter in the client's constructor).
+ *
+ * @param {SeyfertClientLike} client - The seyfert client.
+ * @returns {TranscriptCache} The lookups.
  */
 function seyfertLookups(client: SeyfertClientLike): TranscriptCache {
   const seyfert = client as SeyfertParts;
@@ -89,6 +175,9 @@ function seyfertLookups(client: SeyfertClientLike): TranscriptCache {
  * requested and stored in the cache, so the next transcript does not ask the API again. Messages
  * always come from `client.rest`.
  *
+ * @param {SeyfertClientLike} client - The seyfert client.
+ * @param {SeyfertAdapterOptions} [options] - Whether lookups go through seyfert.
+ * @returns {TranscriptAdapter<SeyfertFile>} The adapter.
  * @example
  * const transcripts = createTranscripts(seyfert(client));
  */
@@ -106,5 +195,7 @@ export function seyfert(
   };
 }
 
-/** 0.x names, kept for `sweety-html-transcripts/adapters/*` imports. */
+/**
+ * 0.x names, kept for `sweety-html-transcripts/adapters/*` imports.
+ */
 export { SeyfertTranscript, SeyfertTranscriptAdapter, ExportReturnType } from '../legacy';

@@ -7,10 +7,30 @@ import { fill, plural } from '../locales';
 import { Header } from './header';
 import { Message } from './message';
 
+/**
+ * The repository URL, for the "Powered by" link.
+ */
 const REPOSITORY = repository.url.replace(/^git\+/, '').replace(/\.git$/, '');
 
-/** Everything inside `<body>`: header, messages and footer. */
-export function Messages({ ctx }: { ctx: RenderContext }): Child {
+/**
+ * The props of {@link Messages} and {@link Footer}.
+ */
+interface MessagesProps {
+  /**
+   * The render context.
+   *
+   * @type {RenderContext}
+   */
+  ctx: RenderContext;
+}
+
+/**
+ * Everything inside `<body>`: header, messages and footer.
+ *
+ * @param {MessagesProps} props - The transcript.
+ * @returns {Child} The messages.
+ */
+export function Messages({ ctx }: MessagesProps): Child {
   const { transcript, options } = ctx;
 
   return (
@@ -24,7 +44,13 @@ export function Messages({ ctx }: { ctx: RenderContext }): Child {
   );
 }
 
-function Footer({ ctx }: { ctx: RenderContext }): Child {
+/**
+ * The footer: the text and export date, and the "Powered by" line, as `options.footer` asks.
+ *
+ * @param {MessagesProps} props - The transcript.
+ * @returns {Child} The footer, or nothing when every part is off.
+ */
+function Footer({ ctx }: MessagesProps): Child {
   const { options, locale } = ctx;
   if (options.footer === false) return null;
 

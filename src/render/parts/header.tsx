@@ -6,8 +6,25 @@ import type { Child } from '../jsx';
 import { h } from '../jsx';
 import { Content, ContentKind } from './content';
 
-/** The banner at the top: guild icon and name, channel name, and what the channel is. */
-export function Header({ ctx }: { ctx: RenderContext }): Child {
+/**
+ * The props of {@link Header}.
+ */
+interface HeaderProps {
+  /**
+   * The render context.
+   *
+   * @type {RenderContext}
+   */
+  ctx: RenderContext;
+}
+
+/**
+ * The banner at the top: guild icon and name, channel name, and what the channel is.
+ *
+ * @param {HeaderProps} props - The header.
+ * @returns {Child} The header.
+ */
+export function Header({ ctx }: HeaderProps): Child {
   const { channel, guild } = ctx.transcript;
   const { header } = ctx.locale;
   const dm = isDM(channel.type);

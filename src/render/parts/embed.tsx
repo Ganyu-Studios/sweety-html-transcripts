@@ -8,7 +8,32 @@ import { MediaGallery } from './attachments';
 import { Content, ContentKind } from './content';
 import type { RenderContext } from '../context';
 
-export function Embed({ ctx, embed }: { ctx: RenderContext; embed: APIEmbed }): Child {
+/**
+ * The props of {@link Embed}.
+ */
+interface EmbedProps {
+  /**
+   * The render context.
+   *
+   * @type {RenderContext}
+   */
+  ctx: RenderContext;
+
+  /**
+   * The embed.
+   *
+   * @type {APIEmbed}
+   */
+  embed: APIEmbed;
+}
+
+/**
+ * An embed. Image, video and GIF link unfurls render as bare media, as Discord draws them.
+ *
+ * @param {EmbedProps} props - The embed.
+ * @returns {Child} The embed.
+ */
+export function Embed({ ctx, embed }: EmbedProps): Child {
   // Image, video and gifv embeds are link unfurls Discord draws as bare media.
   if (embed.type === EmbedType.Image || embed.type === EmbedType.Video || embed.type === EmbedType.GIFV) {
     const media = embed.video ?? embed.thumbnail ?? embed.image;

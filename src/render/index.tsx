@@ -18,6 +18,10 @@ export type { FooterOptions, Profile, RenderOptions } from './context';
  *
  * Pure and synchronous in client mode: the same transcript and options always give the same HTML.
  * Server mode returns a promise, since it loads the component library.
+ *
+ * @param {Transcript} transcript - The transcript, from `fetch` or stored JSON.
+ * @param {RenderOptions} [options] - How it is rendered.
+ * @returns {string | Promise<string>} The document; a promise in server mode.
  */
 export function render(transcript: Transcript, options?: RenderOptions & { mode?: 'client' }): string;
 export function render(transcript: Transcript, options: RenderOptions & { mode: 'server' }): Promise<string>;

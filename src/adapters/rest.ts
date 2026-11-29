@@ -1,22 +1,65 @@
 import type { TranscriptAdapter } from './types';
 import { cleanQuery } from './types';
 
+/**
+ * Options for the {@link rest} adapter.
+ */
 export interface RestAdapterOptions {
-  /** @default 'https://discord.com/api/v10' */
+  /**
+   * The base URL of the Discord API.
+   *
+   * @type {string | undefined}
+   * @default 'https://discord.com/api/v10'
+   */
   api?: string;
-  /** How many times to retry a rate limited request. @default 3 */
+
+  /**
+   * How many times to retry a rate limited request.
+   *
+   * @type {number | undefined}
+   * @default 3
+   */
   retries?: number;
-  /** The fetch implementation. @default globalThis.fetch */
+
+  /**
+   * The fetch implementation.
+   *
+   * @type {typeof globalThis.fetch | undefined}
+   * @default globalThis.fetch
+   */
   fetch?: typeof globalThis.fetch;
 }
 
-/** The file type of the {@link rest} adapter: just the data and a name. */
+/**
+ * The file type of the {@link rest} adapter: just the data and a name.
+ */
 export interface RestFile {
+  /**
+   * The file contents.
+   *
+   * @type {Buffer}
+   */
   data: Buffer;
+
+  /**
+   * The file name.
+   *
+   * @type {string}
+   */
   name: string;
 }
 
+/**
+ * A failed request to the Discord API from the {@link rest} adapter.
+ */
 export class DiscordAPIError extends Error {
+  /**
+   * Builds the error from a failed response.
+   *
+   * @param {number} status - The HTTP status of the response.
+   * @param {string} route - The route that was requested.
+   * @param {string} body - The response body, for the error message.
+   */
   public constructor(
     public readonly status: number,
     public readonly route: string,
@@ -32,6 +75,9 @@ export class DiscordAPIError extends Error {
  * waiting `retry_after`, but does no bucket tracking, so prefer your library's adapter when you
  * have one.
  *
+ * @param {string} token - The bot token, with or without the `Bot ` prefix.
+ * @param {RestAdapterOptions} [options] - Where and how requests are made.
+ * @returns {TranscriptAdapter<RestFile>} The adapter.
  * @example
  * const transcripts = createTranscripts(rest(process.env.TOKEN));
  */

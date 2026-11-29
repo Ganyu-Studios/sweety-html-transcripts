@@ -7,23 +7,78 @@ import { parseWithLists } from '../../utils/markdown';
 import { parseDiscordEmoji, toHex } from '../../utils/utils';
 import type { RenderContext } from '../context';
 
+/**
+ * Where markdown is rendered, which changes what it allows.
+ */
 export enum ContentKind {
+  /**
+   * Message content.
+   */
   Normal,
+
+  /**
+   * Embed descriptions and text displays, where emojis use the embed size.
+   */
   Embed,
-  /** One-line previews (replies, thread previews): no blocks, no line breaks. */
+
+  /**
+   * One-line previews (replies, thread previews): no blocks, no line breaks.
+   */
   Reply,
 }
 
+/**
+ * What every node of one piece of content shares.
+ */
 interface ContentState {
+  /**
+   * Where the content is rendered.
+   *
+   * @type {ContentKind}
+   */
   kind: ContentKind;
+
+  /**
+   * Whether emojis render big, because the content is only emojis.
+   *
+   * @type {boolean}
+   */
   jumbo: boolean;
 }
 
 /**
- * Render Discord markdown.
- * @param content - The raw text
+ * The props of {@link Content}.
  */
-export function Content({ ctx, content, kind }: { ctx: RenderContext; content: string; kind: ContentKind }): Child {
+interface ContentProps {
+  /**
+   * The render context.
+   *
+   * @type {RenderContext}
+   */
+  ctx: RenderContext;
+
+  /**
+   * The raw text.
+   *
+   * @type {string}
+   */
+  content: string;
+
+  /**
+   * Where it is rendered.
+   *
+   * @type {ContentKind}
+   */
+  kind: ContentKind;
+}
+
+/**
+ * Render Discord markdown.
+ *
+ * @param {ContentProps} props - The content.
+ * @returns {Child} The rendered markdown.
+ */
+export function Content({ ctx, content, kind }: ContentProps): Child {
   if (kind === ContentKind.Reply && content.length > 180) content = `${content.slice(0, 180)}...`;
 
   const nodes = parseWithLists(content);
@@ -40,10 +95,26 @@ export function Content({ ctx, content, kind }: { ctx: RenderContext; content: s
   return renderNodes(ctx, nodes, { kind, jumbo: kind !== ContentKind.Reply && onlyEmojis && emojis <= 25 });
 }
 
+/**
+ * Renders a node or a list of nodes.
+ *
+ * @param {RenderContext} ctx - The render context.
+ * @param {ASTNode} nodes - The nodes.
+ * @param {ContentState} state - What the content shares.
+ * @returns {Child} The markup.
+ */
 function renderNodes(ctx: RenderContext, nodes: ASTNode, state: ContentState): Child {
   return Array.isArray(nodes) ? nodes.map((node) => renderNode(ctx, node, state)) : renderNode(ctx, nodes, state);
 }
 
+/**
+ * Renders one markdown node.
+ *
+ * @param {RenderContext} ctx - The render context.
+ * @param {SingleASTNode} node - The node.
+ * @param {ContentState} state - What the content shares.
+ * @returns {Child} The markup.
+ */
 export function renderNode(ctx: RenderContext, node: SingleASTNode, state: ContentState): Child {
   if (!node) return null;
 
@@ -174,6 +245,12 @@ export function renderNode(ctx: RenderContext, node: SingleASTNode, state: Conte
   }
 }
 
+/**
+ * The icon a channel mention shows.
+ *
+ * @param {ChannelType} type - The channel type.
+ * @returns {'channel' | 'voice' | 'thread' | 'forum'} The mention type the component expects.
+ */
 export function mentionChannelType(type: ChannelType): 'channel' | 'voice' | 'thread' | 'forum' {
   switch (type) {
     case ChannelType.GuildVoice:

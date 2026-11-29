@@ -5,30 +5,94 @@ import type { TranscriptAdapter, TranscriptCache } from './types';
 import { cleanQuery, rememberMisses } from './types';
 
 /**
+ * The options of a discord.js REST GET.
+ */
+interface DiscordJSRequestOptions {
+  /**
+   * Query parameters.
+   *
+   * @type {URLSearchParams | undefined}
+   */
+  query?: URLSearchParams;
+}
+
+/**
+ * The part of discord.js's REST manager the adapter uses.
+ */
+interface DiscordJSRest {
+  /**
+   * GETs an API route.
+   *
+   * @param {`/${string}`} route - The route.
+   * @param {DiscordJSRequestOptions} [options] - Query parameters.
+   * @returns {Promise<unknown>} The response body.
+   */
+  get(route: `/${string}`, options?: DiscordJSRequestOptions): Promise<unknown>;
+}
+
+/**
  * The parts of a discord.js `Client` the adapter uses. Typed structurally so this module never
  * imports discord.js, and any client exposing `rest.get` works.
  */
 export interface DiscordJSClientLike {
-  rest: {
-    get(route: `/${string}`, options?: { query?: URLSearchParams }): Promise<unknown>;
-  };
-  /** The client's managers (`client.channels`, `client.guilds`, `client.users`): their caches and `fetch()`. */
+  /**
+   * The client's REST manager, which every message request goes through.
+   *
+   * @type {DiscordJSRest}
+   */
+  rest: DiscordJSRest;
+
+  /**
+   * `client.channels`: its cache and `fetch()`.
+   *
+   * @type {unknown}
+   */
   channels?: unknown;
+
+  /**
+   * `client.guilds`: its cache and `fetch()`, and through each guild its roles, channels and members.
+   *
+   * @type {unknown}
+   */
   guilds?: unknown;
+
+  /**
+   * `client.users`: its cache and `fetch()`.
+   *
+   * @type {unknown}
+   */
   users?: unknown;
 }
 
-/** discord.js accepts this plain object in `files`. */
+/**
+ * discord.js accepts this plain object in `files`.
+ */
 export interface DiscordJSFile {
+  /**
+   * The file contents.
+   *
+   * @type {Buffer}
+   */
   attachment: Buffer;
+
+  /**
+   * The file name.
+   *
+   * @type {string}
+   */
   name: string;
 }
 
+/**
+ * Options for the {@link discordjs} adapter.
+ */
 export interface DiscordJSAdapterOptions {
   /**
    * Look channels, guilds, roles, members and users up through the client's managers: their cache
    * first, then `fetch()`, which stores what it gets for the next transcript. `false` asks the API
    * directly every time.
+   *
+   * @type {boolean | undefined}
    * @default true
    */
   cache?: boolean;
@@ -46,6 +110,12 @@ type DiscordJSParts = Partial<Pick<Client, 'channels' | 'guilds' | 'users'>>;
 // back here. Messages always come from REST as raw objects, so this is the only mapping there is.
 // Fields added in later 14.x releases (`primaryGuild`, `colors`) are read defensively.
 
+/**
+ * Maps a discord.js `User` back to the API shape.
+ *
+ * @param {User} u - The user.
+ * @returns {APIUser} The raw user.
+ */
 const user = (u: User): APIUser => ({
   id: u.id,
   username: u.username,
@@ -64,6 +134,12 @@ const user = (u: User): APIUser => ({
     : undefined,
 });
 
+/**
+ * Maps a discord.js `Role` back to the API shape.
+ *
+ * @param {Role} r - The role.
+ * @returns {APIRole} The raw role.
+ */
 const role = (r: Role): APIRole =>
   ({
     id: r.id,
@@ -81,6 +157,12 @@ const role = (r: Role): APIRole =>
     unicode_emoji: r.unicodeEmoji ?? null,
   }) as APIRole;
 
+/**
+ * Maps a discord.js channel back to the fields of the API shape the transcript reads.
+ *
+ * @param {Channel} c - The channel.
+ * @returns {TranscriptChannel} The raw channel.
+ */
 const channel = (c: Channel): TranscriptChannel => ({
   id: c.id,
   type: c.type as number as TranscriptChannel['type'],
@@ -91,11 +173,35 @@ const channel = (c: Channel): TranscriptChannel => ({
   owner_id: 'ownerId' in c ? (c.ownerId ?? undefined) : undefined,
 });
 
-/** A guild's roles or channels: the cache when it has any, otherwise `fetch()`, which caches them. */
-async function listOf<V>(manager: {
+/**
+ * The parts of a guild's role or channel manager {@link listOf} reads.
+ *
+ * @template V - The structure the manager holds.
+ */
+interface ListManager<V> {
+  /**
+   * What is cached.
+   *
+   * @type {Collection<string, V>}
+   */
   cache: Collection<string, V>;
+
+  /**
+   * Requests every item and caches them.
+   *
+   * @returns {Promise<Collection<string, V>>} Every item.
+   */
   fetch?(): Promise<Collection<string, V>>;
-}): Promise<V[]> {
+}
+
+/**
+ * A guild's roles or channels: the cache when it has any, otherwise `fetch()`, which caches them.
+ *
+ * @template V - The structure the manager holds.
+ * @param {ListManager<V>} manager - The guild's role or channel manager.
+ * @returns {Promise<V[]>} Every item.
+ */
+async function listOf<V>(manager: ListManager<V>): Promise<V[]> {
   if (manager.cache.size !== 0 || !manager.fetch) return [...manager.cache.values()];
   return [...(await manager.fetch()).values()];
 }
@@ -103,6 +209,9 @@ async function listOf<V>(manager: {
 /**
  * Lookups through the client's managers: the cached structure when there is one, otherwise
  * `fetch()`, which requests it and caches it, the way the bot itself would.
+ *
+ * @param {DiscordJSParts} client - The client's managers.
+ * @returns {TranscriptCache} The lookups.
  */
 function discordjsLookups(client: DiscordJSParts): TranscriptCache {
   const guild = async (id: string): Promise<Guild | undefined> =>
@@ -154,6 +263,9 @@ function discordjsLookups(client: DiscordJSParts): TranscriptCache {
  * the next transcript does not ask the API again. Messages always come from `client.rest` as raw
  * API objects.
  *
+ * @param {DiscordJSClientLike} client - The discord.js client.
+ * @param {DiscordJSAdapterOptions} [options] - Whether lookups go through the client's managers.
+ * @returns {TranscriptAdapter<DiscordJSFile>} The adapter.
  * @example
  * const transcripts = createTranscripts(discordjs(client));
  */
@@ -171,5 +283,7 @@ export function discordjs(
   };
 }
 
-/** 0.x names, kept for `sweety-html-transcripts/adapters/*` imports. */
+/**
+ * 0.x names, kept for `sweety-html-transcripts/adapters/*` imports.
+ */
 export { DiscordJSTranscript, DiscordJSTranscriptAdapter, ExportReturnType } from '../legacy';

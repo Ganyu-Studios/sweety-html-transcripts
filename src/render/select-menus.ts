@@ -6,6 +6,9 @@ import type { RenderContext } from './context';
 /**
  * Options for user, role and channel select menus, read by `discord-select-menu-portal` from
  * `window.$discordSelectMenu`. Only the kinds that appeared in the transcript are included.
+ *
+ * @param {RenderContext} ctx - The render context, after the body was rendered.
+ * @returns {Record<string, unknown[]> | null} The option data, or `null` when no such menu appeared.
  */
 export function selectMenuData(ctx: RenderContext): Record<string, unknown[]> | null {
   const { transcript, options } = ctx;

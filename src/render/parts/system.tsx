@@ -6,6 +6,9 @@ import { h } from '../jsx';
 import { fill } from '../locales';
 import { Reactions } from './reactions';
 
+/**
+ * The message types drawn as a system line.
+ */
 const SYSTEM_TYPES = new Set<MessageType>([
   MessageType.RecipientAdd,
   MessageType.UserJoin,
@@ -18,10 +21,40 @@ const SYSTEM_TYPES = new Set<MessageType>([
   MessageType.ThreadCreated,
 ]);
 
-/** Joins, pins, boosts, thread and rename notices: one line instead of a full message. */
+/**
+ * Joins, pins, boosts, thread and rename notices: one line instead of a full message.
+ *
+ * @param {APIMessage} message - The message.
+ * @returns {boolean} Whether it is drawn as a system line.
+ */
 export const isSystemMessage = (message: APIMessage): boolean => SYSTEM_TYPES.has(message.type);
 
-export function SystemMessage({ ctx, message }: { ctx: RenderContext; message: APIMessage }): Child {
+/**
+ * The props of {@link SystemMessage}.
+ */
+interface SystemMessageProps {
+  /**
+   * The render context.
+   *
+   * @type {RenderContext}
+   */
+  ctx: RenderContext;
+
+  /**
+   * The message.
+   *
+   * @type {APIMessage}
+   */
+  message: APIMessage;
+}
+
+/**
+ * A system line, with its icon and reactions.
+ *
+ * @param {SystemMessageProps} props - The message.
+ * @returns {Child} The line.
+ */
+export function SystemMessage({ ctx, message }: SystemMessageProps): Child {
   const user = <Highlight ctx={ctx} user={message.author} />;
   const { system } = ctx.locale;
 
@@ -72,6 +105,31 @@ export function SystemMessage({ ctx, message }: { ctx: RenderContext; message: A
   }
 }
 
-function Highlight({ ctx, user }: { ctx: RenderContext; user: APIUser }): Child {
+/**
+ * The props of {@link Highlight}.
+ */
+interface HighlightProps {
+  /**
+   * The render context.
+   *
+   * @type {RenderContext}
+   */
+  ctx: RenderContext;
+
+  /**
+   * The user.
+   *
+   * @type {APIUser}
+   */
+  user: APIUser;
+}
+
+/**
+ * A user's name in a system line, in their role color.
+ *
+ * @param {HighlightProps} props - The user.
+ * @returns {Child} The name.
+ */
+function Highlight({ ctx, user }: HighlightProps): Child {
   return <i style={{ color: ctx.roleColor(user.id) ?? 'inherit', fontWeight: 500 }}>{ctx.displayName(user)}</i>;
 }

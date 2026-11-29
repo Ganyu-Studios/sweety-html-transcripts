@@ -1,5 +1,8 @@
 import type { Locale } from './types';
 
+/**
+ * The English strings, and the base for custom locales.
+ */
 export const en: Locale = {
   directMessages: 'Direct Messages',
   unknownRecipient: 'Unknown Recipient',

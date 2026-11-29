@@ -15,66 +15,136 @@ import type { ResolveImageCallback } from './images';
 import { TranscriptImageDownloader } from './images';
 import { Lookup } from './lookup';
 
+/**
+ * The prefix of this module's console messages.
+ */
 const TAG = '[sweety-html-transcripts]';
 
+/**
+ * How text attachments are previewed.
+ */
+interface FilePreviewOptions {
+  /**
+   * The biggest attachment, in bytes, that is downloaded.
+   *
+   * @type {number | undefined}
+   * @default 512 * 1024
+   */
+  maxSize?: number;
+}
+
+/**
+ * What to fetch, and how.
+ */
 export interface FetchOptions {
   /**
    * How many messages to fetch, newest first. `Infinity` (or `-1`) fetches the whole channel.
+   *
+   * @type {number | undefined}
    * @default Infinity
    */
   limit?: number;
-  /** Only fetch messages before this message id. */
+
+  /**
+   * Only fetch messages before this message ID.
+   *
+   * @type {string | undefined}
+   */
   before?: string;
-  /** Only keep messages for which this returns true. Filtered messages do not count towards `limit`. */
+
+  /**
+   * Only keep messages for which this returns true. Filtered messages do not count towards `limit`.
+   *
+   * @type {((message: APIMessage) => boolean) | undefined}
+   */
   filter?: (message: APIMessage) => boolean;
 
   /**
-   * Download images and inline them as data urls, so the transcript survives Discord's expiring
-   * attachment urls. Pass a configured {@link TranscriptImageDownloader} for size limits or compression.
+   * Download images and inline them as data URLs, so the transcript survives Discord's expiring
+   * attachment URLs. Pass a configured {@link TranscriptImageDownloader} for size limits or compression.
+   *
+   * @type {boolean | TranscriptImageDownloader | undefined}
    * @default false
    */
   saveImages?: boolean | TranscriptImageDownloader;
-  /** Decide each image source yourself (e.g. upload to your own storage). Wins over `saveImages`. */
+
+  /**
+   * Decide each image source yourself (e.g. upload to your own storage). Wins over `saveImages`.
+   *
+   * @type {ResolveImageCallback | undefined}
+   */
   resolveImageSrc?: ResolveImageCallback;
 
   /**
    * Fetch the latest message of each thread started in the channel, for the thread preview.
+   *
+   * @type {boolean | undefined}
    * @default true
    */
   threads?: boolean;
+
   /**
    * Download small text attachments (code, logs…) to show them inline. `false` disables it.
+   *
+   * @type {boolean | FilePreviewOptions | undefined}
    * @default { maxSize: 512 * 1024 }
    */
-  filePreviews?: boolean | { maxSize?: number };
+  filePreviews?: boolean | FilePreviewOptions;
+
   /**
    * Maximum parallel requests while resolving members, users and channels.
+   *
+   * @type {number | undefined}
    * @default 4
    */
   concurrency?: number;
 }
 
-/** A message, or anything with an id to refetch it by (e.g. a discord.js or seyfert Message). */
+/**
+ * A message, or anything with an ID to refetch it by (e.g. a discord.js or seyfert Message).
+ */
 export type MessageInput = APIMessage | { id: string };
 
+/**
+ * Whether a message is a raw API object, or a library structure that has to be refetched.
+ *
+ * @param {MessageInput} message - The message.
+ * @returns {boolean} `true` for a raw API message.
+ */
 const isRawMessage = (message: MessageInput): message is APIMessage =>
   'channel_id' in message && 'author' in message && 'timestamp' in message;
 
+/**
+ * Mention syntax, to find IDs that are only referenced in text.
+ */
 const MENTION_PATTERNS = {
   user: /<@!?(\d{15,25})>/g,
   role: /<@&(\d{15,25})>/g,
   channel: /<#(\d{15,25})>/g,
 };
 
-/** Every message shape the transcript renders: the messages, their forwards and their replies. */
+/**
+ * Every message shape the transcript renders: the messages, their forwards and their replies.
+ *
+ * @param {APIMessage} message - The message.
+ * @yields {APIMessage | APIMessageSnapshotFields} The message, its reply and its forwarded snapshots.
+ * @returns {Generator<APIMessage | APIMessageSnapshotFields>} The bodies.
+ */
 function* messageBodies(message: APIMessage): Generator<APIMessage | APIMessageSnapshotFields> {
   yield message;
   if (message.referenced_message) yield message.referenced_message;
   for (const snapshot of message.message_snapshots ?? []) yield snapshot.message;
 }
 
-/** Fetch a page of messages, newest first, until `limit` is reached or the channel runs out. */
-async function listMessages(lookup: Lookup, channelId: string, options: FetchOptions) {
+/**
+ * Fetch pages of messages, newest first, until `limit` is reached or the channel runs out.
+ *
+ * @param {Lookup} lookup - Where requests go.
+ * @param {string} channelId - The channel.
+ * @param {FetchOptions} options - `limit`, `before` and `filter`.
+ * @returns {Promise<APIMessage[]>} The kept messages, oldest first.
+ */
+async function listMessages(lookup: Lookup, channelId: string, options: FetchOptions): Promise<APIMessage[]> {
   const limit = options.limit === undefined || options.limit < 0 ? Infinity : options.limit;
   const kept: APIMessage[] = [];
   let before = options.before;
@@ -99,8 +169,11 @@ async function listMessages(lookup: Lookup, channelId: string, options: FetchOpt
 
 /**
  * Fetch a channel's messages and everything needed to render them.
- * @param adapter - How to reach the Discord API
- * @param channelId - The channel to export
+ *
+ * @param {TranscriptAdapter} adapter - How to reach the Discord API.
+ * @param {string} channelId - The channel to export.
+ * @param {FetchOptions} [options] - What to fetch, and how.
+ * @returns {Promise<Transcript>} The transcript.
  */
 export async function fetchTranscript(
   adapter: TranscriptAdapter,
@@ -117,6 +190,12 @@ export async function fetchTranscript(
 /**
  * Build a transcript from messages you already have. Raw API messages are used as they are;
  * anything else with an `id` (a library Message object) is refetched as raw.
+ *
+ * @param {TranscriptAdapter} adapter - How to reach the Discord API.
+ * @param {string} channelId - The channel the messages are from.
+ * @param {Iterable<MessageInput>} input - The messages.
+ * @param {FetchOptions} [options] - `filter`, `concurrency` and what else to fetch.
+ * @returns {Promise<Transcript>} The transcript.
  */
 export async function transcriptFromMessages(
   adapter: TranscriptAdapter,
@@ -144,6 +223,12 @@ export async function transcriptFromMessages(
 /**
  * Resolve every lookup the renderer needs, each one requested once, from the adapter's cache
  * when it has the data and from REST otherwise.
+ *
+ * @param {TranscriptAdapter} adapter - How to reach the Discord API.
+ * @param {TranscriptChannel} channel - The channel the messages are from.
+ * @param {APIMessage[]} messages - Raw messages, oldest first.
+ * @param {FetchOptions} [options] - What else to fetch, and how.
+ * @returns {Promise<Transcript>} The transcript.
  */
 export function resolveTranscript(
   adapter: TranscriptAdapter,
@@ -154,6 +239,15 @@ export function resolveTranscript(
   return resolveWith(new Lookup(adapter), channel, messages, options);
 }
 
+/**
+ * Builds the transcript: users, members, roles, channels, guilds, thread previews and files.
+ *
+ * @param {Lookup} lookup - Where lookups go, shared with the message requests so stats add up.
+ * @param {TranscriptChannel} channel - The channel the messages are from.
+ * @param {APIMessage[]} messages - Raw messages, oldest first.
+ * @param {FetchOptions} options - What else to fetch, and how.
+ * @returns {Promise<Transcript>} The transcript.
+ */
 async function resolveWith(
   lookup: Lookup,
   channel: TranscriptChannel,
@@ -292,12 +386,26 @@ async function resolveWith(
   return transcript;
 }
 
+/**
+ * Every attachment of a message, including those of its forwarded snapshots.
+ *
+ * @param {APIMessage} message - The message.
+ * @yields {APIAttachment} Each attachment.
+ * @returns {Generator<APIAttachment>} The attachments.
+ */
 function* attachmentsOf(message: APIMessage): Generator<APIAttachment> {
   yield* message.attachments;
   for (const snapshot of message.message_snapshots ?? []) yield* snapshot.message.attachments;
 }
 
-/** Text previews and image replacements. */
+/**
+ * Text previews and image replacements.
+ *
+ * @param {Transcript} transcript - The transcript, whose `files` and `assets` are filled in.
+ * @param {FetchOptions} options - `filePreviews`, `saveImages` and `resolveImageSrc`.
+ * @param {number} concurrency - Maximum parallel downloads.
+ * @returns {Promise<void>} Resolves when every download is done.
+ */
 async function resolveFiles(transcript: Transcript, options: FetchOptions, concurrency: number): Promise<void> {
   const previews = options.filePreviews ?? true;
   const maxSize = (typeof previews === 'object' ? previews.maxSize : undefined) ?? 512 * 1024;
