@@ -14,10 +14,11 @@
     "typecheck": "tsc6 -p tsconfig.eslint.json",
     "vite": "vite",
     "test": "tsx --test tests/unit/*.test.ts tests/unit/*.test.tsx",
-    "generate:seyfert": "tsx ./tests/generators/seyfert-generate.ts",
-    "generate:djs": "tsx ./tests/generators/djs-generate.ts",
+    "generate": "tsx ./tests/generators/cli.ts",
+    "generate:seyfert": "tsx ./tests/generators/cli.ts --kind seyfert",
+    "generate:djs": "tsx ./tests/generators/cli.ts --kind djs",
     "update-components": "pnpm update @penwin/discord-components-core@latest",
-    "generate:sample": "tsx ./tests/generators/sample-generate.ts"
+    "generate:sample": "tsx ./tests/generators/cli.ts --kind sample"
   },
   "lint-staged": {
     "*.{ts,tsx,mjs}": [

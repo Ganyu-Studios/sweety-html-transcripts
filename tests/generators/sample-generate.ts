@@ -1,18 +1,17 @@
 /**
- * Render a synthetic transcript that exercises most features, in both modes, with no bot token.
+ * Render a synthetic transcript that exercises most features, with no bot token. Run it through
+ * the CLI:
  *
- *   pnpm generate:sample [outDir] [repeat]
+ *   pnpm generate --kind sample [--server | --client] [--output dir] [--repeat n]
  *
- * Writes client.html and server.html, and prints sizes and timings.
+ * Writes client.html and/or server.html plus transcript.json, and prints sizes and timings.
  */
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { APIMessage } from 'discord-api-types/v10';
 import { createTranscripts } from '../../src';
 import { alice, bob, bot, CHANNEL_ID, fakeAdapter, message, moderator } from '../fixtures';
-
-const outDir = process.argv[2] ?? 'sample-output';
-const repeat = Number(process.argv[3] ?? 1);
+import type { SampleSettings } from './shared';
 
 function sampleMessages(): APIMessage[] {
   const first = message({
@@ -156,14 +155,19 @@ function sampleMessages(): APIMessage[] {
   ];
 }
 
-async function main(): Promise<void> {
+/**
+ * Render the sample in each requested mode.
+ *
+ * @param settings - Where to write it, how many copies and how to render it
+ */
+export async function run({ outDir, repeat, modes, render }: SampleSettings): Promise<void> {
   const messages = Array.from({ length: repeat }, sampleMessages).flat();
   const adapter = fakeAdapter(messages, {
     [alice.id]: { nick: 'Alice (nick)', roles: [moderator.id] },
     [bob.id]: { roles: [] },
   });
-  // SAMPLE_CDN points the page at a local core build, to check unreleased component changes.
-  const transcripts = createTranscripts(adapter, { render: { cdn: process.env.SAMPLE_CDN } });
+  // render.cdn can point the page at a local core build, to check unreleased component changes.
+  const transcripts = createTranscripts(adapter, { render });
 
   let started = performance.now();
   const transcript = await transcripts.fetch(CHANNEL_ID, { filePreviews: false });
@@ -173,17 +177,12 @@ async function main(): Promise<void> {
 
   await mkdir(outDir, { recursive: true });
 
-  started = performance.now();
-  const client = transcripts.render(transcript);
-  console.log(`client: ${(client.length / 1024).toFixed(0)}KB in ${(performance.now() - started).toFixed(0)}ms`);
-  await writeFile(join(outDir, 'client.html'), client);
-
-  started = performance.now();
-  const server = await transcripts.render(transcript, { mode: 'server' });
-  console.log(`server: ${(server.length / 1024).toFixed(0)}KB in ${(performance.now() - started).toFixed(0)}ms`);
-  await writeFile(join(outDir, 'server.html'), server);
+  for (const mode of modes) {
+    started = performance.now();
+    const html = await transcripts.render(transcript, { mode });
+    console.log(`${mode}: ${(html.length / 1024).toFixed(0)}KB in ${(performance.now() - started).toFixed(0)}ms`);
+    await writeFile(join(outDir, `${mode}.html`), html);
+  }
 
   await writeFile(join(outDir, 'transcript.json'), JSON.stringify(transcript, null, 2));
 }
-
-void main();
