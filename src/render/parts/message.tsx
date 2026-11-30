@@ -286,6 +286,9 @@ function Forwarded({ ctx, message, snapshot, index }: ForwardedProps): Child {
     reference?.message_id && reference.channel_id
       ? `https://discord.com/channels/${reference.guild_id ?? '@me'}/${reference.channel_id}/${reference.message_id}`
       : undefined;
+  // A forward from this channel jumps to the original when the transcript has it; the link is
+  // the fallback.
+  const sameChannel = reference?.channel_id === ctx.transcript.channel.id;
 
   return (
     <discord-forwarded-message
@@ -294,6 +297,7 @@ function Forwarded({ ctx, message, snapshot, index }: ForwardedProps): Child {
       href={href}
       timestamp={snapshot.timestamp}
       is-same-guild={guildId === ctx.guildId}
+      data-goto={sameChannel ? reference?.message_id : undefined}
     >
       {/* The header is hidden, but the media viewer reads the author and time from this message. */}
       <discord-message

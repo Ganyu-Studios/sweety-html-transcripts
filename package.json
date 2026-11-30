@@ -1,6 +1,6 @@
 {
   "name": "sweety-html-transcripts",
-  "version": "1.3.1",
+  "version": "1.3.2",
   "description": "Fast, library-agnostic HTML transcripts for Discord bots (seyfert, discord.js, or plain REST).",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -72,7 +72,7 @@
   "devDependencies": {
     "@eslint/eslintrc": "^3.3.7",
     "@eslint/js": "^10.0.1",
-    "@penwin/discord-components-core": "4.7.5",
+    "@penwin/discord-components-core": "4.7.6",
     "@types/node": "^26.6.11",
     "@typescript-eslint/eslint-plugin": "^8.74.0",
     "@typescript-eslint/parser": "^8.74.0",
@@ -96,7 +96,7 @@
     "twemoji": "^14.0.2"
   },
   "peerDependencies": {
-    "@penwin/discord-components-core": "^4.7.5",
+    "@penwin/discord-components-core": "^4.7.6",
     "seyfert": ">=5.0.0",
     "sharp": ">=0.33.0"
   },

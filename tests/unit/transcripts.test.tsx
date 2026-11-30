@@ -192,6 +192,36 @@ test('a forward from a server the bot is not in still links the original message
   const href = 'https://discord.com/channels/900000000000000001/900000000000000002/900000000000000003';
   assert.match(transcripts.render(transcript), new RegExp(`channel-name="Original message" href="${href}"`));
   assert.match(transcripts.render(transcript, { locale: 'es' }), /channel-name="Mensaje original"/);
+  // Another channel's message is never in the transcript, so its link has nothing to jump to.
+  assert.doesNotMatch(transcripts.render(transcript), /<discord-forwarded-message[^>]*data-goto/);
+});
+
+test('a forward from the same channel jumps to the original message', async () => {
+  const original = message({ content: 'the original' });
+  const forwarded = message({
+    message_reference: { type: 1, guild_id: GUILD_ID, channel_id: CHANNEL_ID, message_id: original.id },
+    message_snapshots: [
+      {
+        message: {
+          type: 0,
+          content: 'the original',
+          timestamp: original.timestamp,
+          edited_timestamp: null,
+          flags: 0,
+          mentions: [],
+          mention_roles: [],
+          attachments: [],
+          embeds: [],
+          components: [],
+        },
+      },
+    ],
+  } as Partial<APIMessage>);
+  const transcripts = createTranscripts(fakeAdapter([original, forwarded]));
+  const html = transcripts.render(await transcripts.fetch(CHANNEL_ID));
+
+  assert.match(html, new RegExp(`<discord-forwarded-message[^>]*data-goto="${original.id}"`));
+  assert.match(html, new RegExp(`<discord-message id="m-${original.id}"`));
 });
 
 test('profiles carry the still image of the avatar decoration', async () => {
