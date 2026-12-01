@@ -102,6 +102,24 @@ test('fetch asks for the guild and the members at the same time', async () => {
   assert.equal(transcript.members[alice.id]?.nick, 'Ali');
 });
 
+test('an edited message without text is marked so server rendering puts "(edited)" under it', async () => {
+  const edited = '2026-01-02T00:00:00.000Z';
+  const embedOnly = message({
+    content: '',
+    edited_timestamp: edited,
+    embeds: [{ title: 'Embed' }],
+  } as Partial<APIMessage>);
+  const withText = message({ content: 'text', edited_timestamp: edited });
+  const notEdited = message({ content: '', embeds: [{ title: 'Embed' }] } as Partial<APIMessage>);
+  const transcripts = createTranscripts(fakeAdapter([embedOnly, withText, notEdited]));
+  const html = transcripts.render(await transcripts.fetch(CHANNEL_ID));
+
+  const tag = (id: string) => html.match(new RegExp(`<discord-message id="m-${id}"[^>]*>`))?.[0] ?? '';
+  assert.match(tag(embedOnly.id), / no-text/);
+  assert.doesNotMatch(tag(withText.id), / no-text/);
+  assert.doesNotMatch(tag(notEdited.id), / no-text/);
+});
+
 test('the transcript is plain JSON and renders the same after a round trip', async () => {
   const transcripts = createTranscripts(fakeAdapter([message({ content: 'hello **there**' })]));
   const transcript = await transcripts.fetch(CHANNEL_ID);
