@@ -1,8 +1,15 @@
 /**
  * Page styles written into the transcript, around the components.
+ *
+ * Messages off screen skip layout and paint (`content-visibility: auto`), which halves the work of
+ * showing a long transcript. They take an estimated height until they are first shown, then keep
+ * their real one. The last messages always render, so the end of the page is where it looks to be
+ * (`END_KEY_SCRIPT` in scripts.ts handles the End key).
  */
 export const STYLES = `body { margin: 0; min-height: 100vh; }
 discord-messages { min-height: 100vh; }
+discord-messages > discord-message { content-visibility: auto; contain-intrinsic-size: auto 100px; }
+discord-messages > discord-message:nth-last-child(-n + 20) { content-visibility: visible; }
 .sweety-footer { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 24px 16px 0; padding: 20px 0 32px; border-top: 1px solid #3f4147; text-align: center; font-size: 14px; line-height: 1.4; color: #b5bac1; }
 .sweety-footer p { margin: 0; }
 .sweety-footer-brand { font-size: 12px; color: #949ba4; }
