@@ -14,6 +14,7 @@ import {
   render,
   seyfert,
   TRANSCRIPT_VERSION,
+  TranscriptImageDownloader,
 } from '../../src';
 import { h, raw, renderChild } from '../../src/render/jsx';
 import { alice, bob, bot, CHANNEL_ID, fakeAdapter, GUILD_ID, message, moderator } from '../fixtures';
@@ -118,6 +119,152 @@ test('an edited message without text is marked so server rendering puts "(edited
   assert.match(tag(embedOnly.id), / no-text/);
   assert.doesNotMatch(tag(withText.id), / no-text/);
   assert.doesNotMatch(tag(notEdited.id), / no-text/);
+});
+
+test('saveImages picks which kinds of images are saved, and the render shows the saved copies', async () => {
+  const author = { ...alice, avatar: 'useravatar' };
+  const upload = {
+    id: '1',
+    filename: 'photo.png',
+    size: 10,
+    url: 'https://cdn.discordapp.com/attachments/1/1/photo.png',
+    proxy_url: 'https://media.discordapp.net/attachments/1/1/photo.png',
+    content_type: 'image/png',
+    width: 10,
+    height: 10,
+  };
+  const withEmbed = message({
+    author,
+    content: 'look',
+    attachments: [upload],
+    embeds: [
+      {
+        title: 'Rich',
+        thumbnail: { url: 'https://x.test/thumb.png', proxy_url: 'https://images.test/thumb.png' },
+        author: { name: 'A', icon_url: 'https://x.test/author.png' },
+        footer: { text: 'F', icon_url: 'https://x.test/footer.png', proxy_icon_url: 'https://images.test/footer.png' },
+      },
+      { type: 'video', url: 'https://x.test/v', video: { url: 'https://x.test/v.mp4' } },
+    ],
+  } as Partial<APIMessage>);
+  const withComponents = message({
+    author: bob,
+    flags: 1 << 15,
+    attachments: [upload],
+    components: [
+      {
+        type: 17,
+        components: [
+          {
+            type: 9,
+            components: [{ type: 10, content: 'section' }],
+            accessory: { type: 11, media: { url: 'https://x.test/accessory.png' } },
+          },
+          {
+            type: 12,
+            items: [
+              { media: { url: 'https://x.test/gallery.png', proxy_url: 'https://images.test/gallery.png' } },
+              { media: { url: upload.url } },
+              { media: { url: 'https://x.test/clip.mp4', content_type: 'video/mp4' } },
+            ],
+          },
+        ],
+      },
+    ],
+  } as unknown as Partial<APIMessage>);
+
+  const adapter = fakeAdapter([withEmbed, withComponents], { [alice.id]: { avatar: 'memberavatar' } });
+  const get = adapter.get.bind(adapter);
+  adapter.get = async (route, query) =>
+    route === `/guilds/${GUILD_ID}`
+      ? ({ ...(await get<object>(route, query)), icon: 'guildicon' } as never)
+      : get(route, query);
+
+  const resolved: [string, string, string][] = [];
+  const transcripts = createTranscripts(adapter);
+  const transcript = await transcripts.fetch(CHANNEL_ID, {
+    saveImages: { avatars: true, icon: true, thumbnails: true },
+    resolveImageSrc: (media, from, kind) => {
+      resolved.push([kind, media.url, from.id]);
+      return `data:saved,${kind}`;
+    },
+  });
+
+  const byKind = (kind: string) =>
+    resolved
+      .filter(([item]) => item === kind)
+      .map(([, url]) => url)
+      .sort();
+  assert.deepEqual(byKind('messages'), [], 'attachments are not saved unless messages is set');
+  assert.deepEqual(byKind('avatars'), [
+    `https://cdn.discordapp.com/embed/avatars/${Number((BigInt(bob.id) >> 22n) % 6n)}.png`,
+    `https://cdn.discordapp.com/guilds/${GUILD_ID}/users/${alice.id}/avatars/memberavatar.png?size=64`,
+  ]);
+  assert.deepEqual(byKind('icon'), [`https://cdn.discordapp.com/icons/${GUILD_ID}/guildicon.png?size=128`]);
+  assert.deepEqual(byKind('thumbnails'), [
+    'https://images.test/footer.png',
+    'https://images.test/gallery.png',
+    'https://images.test/thumb.png',
+    'https://x.test/accessory.png',
+    'https://x.test/author.png',
+  ]);
+  assert.ok(
+    resolved.some(([kind, , from]) => kind === 'avatars' && from === withComponents.id),
+    "an avatar comes with its user's first message"
+  );
+
+  const html = transcripts.render(transcript);
+  assert.match(html, /<link rel="icon" href="data:saved,icon"/);
+  assert.match(html, /<discord-transcript-header[^>]* icon="data:saved,icon"/);
+  assert.match(html, /"avatar":"data:saved,avatars"/);
+  assert.match(html, /thumbnail="data:saved,thumbnails"/);
+  assert.match(html, /author-image="data:saved,thumbnails"/);
+  assert.match(html, /footer-image="data:saved,thumbnails"/);
+  assert.match(html, /<discord-thumbnail media="data:saved,thumbnails"/);
+  assert.match(html, /<discord-media-gallery-item slot="media-1" media="data:saved,thumbnails"/);
+  assert.ok(html.includes(upload.url), 'the attachment keeps its url');
+});
+
+test('without a saveImages object, only attachments are saved', async () => {
+  const upload = {
+    id: '1',
+    filename: 'photo.png',
+    size: 10,
+    url: 'https://cdn.discordapp.com/attachments/1/1/photo.png',
+    proxy_url: 'https://media.discordapp.net/attachments/1/1/photo.png',
+    content_type: 'image/png',
+    width: 10,
+    height: 10,
+  };
+  const withImages = message({
+    author: { ...alice, avatar: 'useravatar' },
+    attachments: [upload],
+    embeds: [{ title: 'Rich', thumbnail: { url: 'https://x.test/thumb.png' } }],
+  });
+  const kinds: string[] = [];
+  const transcripts = createTranscripts(fakeAdapter([withImages]));
+  const transcript = await transcripts.fetch(CHANNEL_ID, {
+    resolveImageSrc: (_media, _from, kind) => {
+      kinds.push(kind);
+      return 'data:saved';
+    },
+  });
+
+  assert.deepEqual(kinds, ['messages']);
+  assert.deepEqual(Object.keys(transcript.assets), [upload.url]);
+});
+
+test('the image downloader saves icons without dimensions, but not files', async (t) => {
+  t.mock.method(
+    globalThis,
+    'fetch',
+    async () => new Response(new Uint8Array([1, 2]), { headers: { 'content-type': 'image/png' } })
+  );
+  const resolve = new TranscriptImageDownloader().build();
+  const from = message();
+
+  assert.equal(await resolve({ url: 'https://x.test/icon.png' }, from, 'thumbnails'), 'data:image/png;base64,AQI=');
+  assert.equal(await resolve({ url: 'https://x.test/file.txt' }, from, 'messages'), undefined);
 });
 
 test('the transcript is plain JSON and renders the same after a round trip', async () => {

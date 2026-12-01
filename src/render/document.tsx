@@ -1,5 +1,4 @@
 import { devDependencies, name as packageName } from '../../package.json';
-import { cdn } from '../utils/cdn';
 import { isDM } from '../utils/channels';
 import { stringifyForScript } from '../utils/utils';
 import type { RenderContext } from './context';
@@ -84,9 +83,7 @@ export function Document({
       ? undefined
       : options.favicon && options.favicon !== 'guild'
         ? options.favicon
-        : guild?.icon
-          ? cdn.guildIcon(guild.id, guild.icon, { size: 32, extension: 'png' })
-          : SWEETY_ICON;
+        : (ctx.guildIcon(guild, { size: 32, extension: 'png' }) ?? SWEETY_ICON);
 
   const config = {
     profiles: ctx.profiles,

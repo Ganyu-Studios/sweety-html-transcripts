@@ -1,6 +1,5 @@
 import type { APIMessage, APIMessageSnapshotFields } from 'discord-api-types/v10';
 import { ChannelType, InteractionType, MessageFlags, MessageReferenceType, MessageType } from 'discord-api-types/v10';
-import { cdn } from '../../utils/cdn';
 import { hasFlag } from '../../utils/utils';
 import type { RenderContext } from '../context';
 import type { Child } from '../jsx';
@@ -297,7 +296,7 @@ function Forwarded({ ctx, message, snapshot, index }: ForwardedProps): Child {
 
   return (
     <discord-forwarded-message
-      guild-icon={guild?.icon ? cdn.guildIcon(guild.id, guild.icon, { size: 32, extension: 'png' }) : undefined}
+      guild-icon={ctx.guildIcon(guild, { size: 32, extension: 'png' })}
       channel-name={channel?.name ?? (href ? ctx.locale.originalMessage : undefined)}
       href={href}
       timestamp={snapshot.timestamp}

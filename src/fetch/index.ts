@@ -11,9 +11,9 @@ import type { Transcript, TranscriptChannel, TranscriptMember } from '../model';
 import { TRANSCRIPT_VERSION } from '../model';
 import { attachmentKind, attachmentLanguage } from '../utils/files';
 import { mapLimit } from '../utils/utils';
-import type { ResolveImageCallback } from './images';
-import { TranscriptImageDownloader } from './images';
+import type { ResolveImageCallback, SaveImagesOptions, TranscriptImageDownloader } from './images';
 import { Lookup } from './lookup';
+import { avatarSources, iconSources, ImageQueue, imageSaving, thumbnailSources } from './saved-images';
 
 /**
  * The prefix of this module's console messages.
@@ -61,15 +61,18 @@ export interface FetchOptions {
 
   /**
    * Download images and inline them as data URLs, so the transcript survives Discord's expiring
-   * attachment URLs. Pass a configured {@link TranscriptImageDownloader} for size limits or compression.
+   * attachment URLs. `true` or a configured {@link TranscriptImageDownloader} (for size limits or
+   * compression) saves image and video attachments. An object picks which kinds to save: also
+   * avatars, server icons, and images in embeds and components.
    *
-   * @type {boolean | TranscriptImageDownloader | undefined}
+   * @type {boolean | TranscriptImageDownloader | SaveImagesOptions | undefined}
    * @default false
    */
-  saveImages?: boolean | TranscriptImageDownloader;
+  saveImages?: boolean | TranscriptImageDownloader | SaveImagesOptions;
 
   /**
-   * Decide each image source yourself (e.g. upload to your own storage). Wins over `saveImages`.
+   * Decide each image source yourself (e.g. upload to your own storage). Wins over the downloader of
+   * `saveImages`. It gets attachments, plus the kinds a `saveImages` object turns on.
    *
    * @type {ResolveImageCallback | undefined}
    */
@@ -273,6 +276,11 @@ async function resolveWith(
     assets: {},
   };
 
+  const saving = imageSaving(options);
+  const images = saving && new ImageQueue(transcript, saving);
+  // The message each avatar is reported with to resolveImageSrc.
+  const firstByUser = new Map<string, APIMessage>();
+
   const addUser = (user: APIUser | undefined): void => {
     if (user && !transcript.users[user.id]) transcript.users[user.id] = user;
   };
@@ -284,6 +292,7 @@ async function resolveWith(
   for (const recipient of channel.recipients ?? []) addUser(recipient);
 
   for (const message of messages) {
+    if (!firstByUser.has(message.author.id)) firstByUser.set(message.author.id, message);
     for (const body of messageBodies(message)) {
       if ('author' in body) addUser(body.author);
       for (const user of body.mentions ?? []) addUser(user);
@@ -401,14 +410,47 @@ async function resolveWith(
     });
   };
 
+  const guildDone = resolveGuild();
+  const usersDone = resolveUsersAndMembers();
+  const otherGuildsDone = resolveOtherGuilds();
+
+  // Avatars and icons, once the users, members and guilds they depend on are known.
+  const resolveProfileImages = async (): Promise<void> => {
+    const first = messages[0];
+    if (!images || !first) return;
+
+    const run = (jobs: ((() => Promise<void>) | undefined)[]): Promise<unknown> =>
+      mapLimit(
+        jobs.filter((job) => job !== undefined),
+        concurrency,
+        (job) => job()
+      );
+
+    await Promise.all([
+      images.wants('avatars') &&
+        Promise.all([guildDone, usersDone]).then(() =>
+          run(
+            [...avatarSources(transcript)].map((avatar) =>
+              images.job('avatars', avatar.key, avatar.media, firstByUser.get(avatar.userId) ?? first)
+            )
+          )
+        ),
+      images.wants('icon') &&
+        Promise.all([guildDone, otherGuildsDone]).then(() =>
+          run([...iconSources(transcript)].map((icon) => images.job('icon', icon.key, icon.media, first)))
+        ),
+    ]);
+  };
+
   // Each of these only needs the messages, so they run at the same time instead of one after
   // another: the first transcript of a channel waits for a few round trips instead of one per step.
   await Promise.all([
-    resolveGuild(),
-    resolveUsersAndMembers(),
+    guildDone,
+    usersDone,
     resolveChannels(),
-    resolveOtherGuilds(),
-    resolveFiles(transcript, options, concurrency),
+    otherGuildsDone,
+    resolveFiles(transcript, options, concurrency, images),
+    resolveProfileImages(),
   ]);
 
   return transcript;
@@ -427,45 +469,35 @@ function* attachmentsOf(message: APIMessage): Generator<APIAttachment> {
 }
 
 /**
- * Text previews and image replacements.
+ * Text previews, and the images saved from the messages themselves: attachments, and images in
+ * embeds and components.
  *
  * @param {Transcript} transcript - The transcript, whose `files` and `assets` are filled in.
- * @param {FetchOptions} options - `filePreviews`, `saveImages` and `resolveImageSrc`.
+ * @param {FetchOptions} options - `filePreviews`.
  * @param {number} concurrency - Maximum parallel downloads.
+ * @param {ImageQueue} [images] - The images to save, if any.
  * @returns {Promise<void>} Resolves when every download is done.
  */
-async function resolveFiles(transcript: Transcript, options: FetchOptions, concurrency: number): Promise<void> {
+async function resolveFiles(
+  transcript: Transcript,
+  options: FetchOptions,
+  concurrency: number,
+  images?: ImageQueue
+): Promise<void> {
   const previews = options.filePreviews ?? true;
   const maxSize = (typeof previews === 'object' ? previews.maxSize : undefined) ?? 512 * 1024;
 
-  const resolveImage: ResolveImageCallback | undefined =
-    options.resolveImageSrc ??
-    (options.saveImages instanceof TranscriptImageDownloader
-      ? options.saveImages.build()
-      : options.saveImages
-        ? new TranscriptImageDownloader().build()
-        : undefined);
-
-  if (options.resolveImageSrc && options.saveImages) {
-    console.warn(`${TAG} Both saveImages and resolveImageSrc were given; resolveImageSrc is used.`);
-  }
-
   const jobs: (() => Promise<void>)[] = [];
-  const seen = new Set<string>();
+  const push = (job: (() => Promise<void>) | undefined): void => {
+    if (job) jobs.push(job);
+  };
 
   for (const message of transcript.messages) {
     for (const attachment of attachmentsOf(message)) {
       const kind = attachmentKind(attachment);
 
-      if (resolveImage && (kind === 'image' || kind === 'video') && !seen.has(attachment.url)) {
-        seen.add(attachment.url);
-        jobs.push(async () => {
-          const source = await Promise.resolve(resolveImage(attachment, message)).catch((error: unknown) => {
-            console.error(`${TAG} resolveImageSrc failed, keeping the original url:`, error);
-            return undefined;
-          });
-          if (source !== undefined) transcript.assets[attachment.url] = source;
-        });
+      if (images && (kind === 'image' || kind === 'video')) {
+        push(images.job('messages', attachment.url, attachment, message));
       }
 
       if (previews && kind === 'file' && attachment.size <= maxSize && attachmentLanguage(attachment)) {
@@ -474,6 +506,10 @@ async function resolveFiles(transcript: Transcript, options: FetchOptions, concu
           if (response?.ok) transcript.files[attachment.id] = await response.text();
         });
       }
+    }
+
+    if (images?.wants('thumbnails')) {
+      for (const image of thumbnailSources(message)) push(images.job('thumbnails', image.key, image.media, message));
     }
   }
 

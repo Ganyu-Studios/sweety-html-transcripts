@@ -1,5 +1,4 @@
 import { ChannelType } from 'discord-api-types/v10';
-import { cdn } from '../../utils/cdn';
 import { isDM, isThread, isVoice } from '../../utils/channels';
 import type { RenderContext } from '../context';
 import type { Child } from '../jsx';
@@ -48,7 +47,7 @@ export function Header({ ctx }: HeaderProps): Child {
     <discord-transcript-header
       guild={guild?.name ?? ctx.locale.directMessages}
       channel={name}
-      icon={guild?.icon ? cdn.guildIcon(guild.id, guild.icon, { size: 128 }) : undefined}
+      icon={ctx.guildIcon(guild, { size: 128 })}
     >
       {description}
     </discord-transcript-header>

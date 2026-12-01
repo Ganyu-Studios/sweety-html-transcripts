@@ -1,7 +1,8 @@
 import type { APIRole, APIUser } from 'discord-api-types/v10';
 import { UserFlags } from 'discord-api-types/v10';
-import type { Transcript, TranscriptMember } from '../model';
-import { cdn } from '../utils/cdn';
+import type { Transcript, TranscriptGuild, TranscriptMember } from '../model';
+import type { CDNUrlOptions } from '../utils/cdn';
+import { avatarURL, cdn, SAVED_AVATAR_SIZE, SAVED_ICON_SIZE } from '../utils/cdn';
 import { hasFlag, toHex } from '../utils/utils';
 import type { DeepPartial, Locale, LocaleName } from './locales';
 
@@ -374,21 +375,46 @@ export class RenderContext {
 
   /**
    * The avatar Discord shows for a user here: the guild avatar, the user avatar, or a default one.
+   * A saved copy wins, whatever the size.
    *
    * @param {Pick<APIUser, 'id' | 'avatar' | 'discriminator'>} user - The user.
    * @param {32 | 64 | 128} [size] - The image size, in pixels.
    * @returns {string} The avatar URL.
    */
   public avatar(user: Pick<APIUser, 'id' | 'avatar' | 'discriminator'>, size: 32 | 64 | 128 = 64): string {
-    const member = this.member(user.id);
-    if (member?.avatar && this.guildId) return cdn.memberAvatar(this.guildId, user.id, member.avatar, { size });
-    if (user.avatar) return cdn.userAvatar(user.id, user.avatar, { size });
+    const memberAvatar = this.member(user.id)?.avatar;
+    return (
+      this.saved(avatarURL(user, memberAvatar, this.guildId, SAVED_AVATAR_SIZE)) ??
+      avatarURL(user, memberAvatar, this.guildId, size)
+    );
+  }
 
-    const index =
-      !user.discriminator || user.discriminator === '0'
-        ? Number((BigInt(user.id) >> 22n) % 6n)
-        : Number(user.discriminator) % 5;
-    return cdn.defaultUserAvatar(index);
+  /**
+   * A server's icon. A saved copy wins, whatever the size.
+   *
+   * @param {Pick<TranscriptGuild, 'id' | 'icon'> | null | undefined} guild - The server.
+   * @param {CDNUrlOptions} options - Size and format.
+   * @returns {string | undefined} The icon URL, or `undefined` when the server has none.
+   */
+  public guildIcon(
+    guild: Pick<TranscriptGuild, 'id' | 'icon'> | null | undefined,
+    options: CDNUrlOptions
+  ): string | undefined {
+    if (!guild?.icon) return undefined;
+    return (
+      this.saved(cdn.guildIcon(guild.id, guild.icon, { size: SAVED_ICON_SIZE })) ??
+      cdn.guildIcon(guild.id, guild.icon, options)
+    );
+  }
+
+  /**
+   * The saved copy of an image that is never dropped (avatars and icons).
+   *
+   * @param {string} url - The URL it was saved under.
+   * @returns {string | undefined} The copy, if there is one.
+   */
+  private saved(url: string): string | undefined {
+    return this.transcript.assets[url] ?? undefined;
   }
 
   /**

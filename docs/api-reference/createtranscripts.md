@@ -46,13 +46,34 @@ await transcripts.fetch(channelId, {
   limit: Infinity, // newest messages to fetch; Infinity (or -1) fetches the whole channel
   before: undefined, // only messages before this message id
   filter: (message) => true, // e.g. (message) => !message.author.bot
-  saveImages: false, // inline images as data urls, or a configured TranscriptImageDownloader
-  resolveImageSrc: undefined, // (media, message) => url | undefined (keep) | null (drop)
+  saveImages: false, // inline attachments as data urls; or a TranscriptImageDownloader, or pick kinds (below)
+  resolveImageSrc: undefined, // (media, message, kind) => url | undefined (keep) | null (drop)
   threads: true, // fetch the latest message of each thread for its preview
   filePreviews: true, // download small code/text attachments to show them inline
   concurrency: 4, // parallel requests per step while resolving members, users, channels and files
 });
 ```
+
+#### Saving images
+
+`saveImages: true` (or a configured `TranscriptImageDownloader`) inlines image and video
+attachments, so the transcript survives Discord's expiring attachment urls. Avatars, server icons
+and the images in embeds can still change or disappear later; an object picks which kinds to save:
+
+```ts
+await transcripts.fetch(channelId, {
+  saveImages: {
+    messages: true, // image and video attachments
+    avatars: true, // every user's avatar, at the 64px size messages show
+    icon: true, // the server icon (header and page icon) and those of forwarded servers, at 128px
+    thumbnails: true, // images in embeds and components that were not uploaded with the message
+    downloader: new TranscriptImageDownloader().withCompression(80, true), // optional
+  },
+});
+```
+
+Each kind is off unless set to `true`. With `resolveImageSrc`, the same kinds go to your callback
+instead of the downloader, with the kind as its third argument.
 
 ### Render
 

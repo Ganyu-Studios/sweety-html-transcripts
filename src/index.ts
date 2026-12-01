@@ -15,7 +15,7 @@ export type { AdapterFile, Awaitable, Query, TranscriptAdapter, TranscriptCache 
 export { fetchTranscript, resolveTranscript, transcriptFromMessages } from './fetch';
 export type { FetchOptions, MessageInput } from './fetch';
 export { TranscriptImageDownloader } from './fetch/images';
-export type { MediaSource, ResolveImageCallback } from './fetch/images';
+export type { ImageKind, MediaSource, ResolveImageCallback, SaveImagesOptions } from './fetch/images';
 export { render } from './render';
 export type { FooterOptions, Profile, RenderOptions } from './render';
 export { locales } from './render/locales';

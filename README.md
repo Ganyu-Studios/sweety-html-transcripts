@@ -170,8 +170,8 @@ await transcripts.fetch(channelId, {
   limit: Infinity, // newest messages to fetch; Infinity (or -1) fetches the whole channel
   before: undefined, // only messages before this message id
   filter: (message) => true, // e.g. (message) => !message.author.bot
-  saveImages: false, // inline images as data urls, or a configured TranscriptImageDownloader
-  resolveImageSrc: undefined, // (media, message) => url | undefined (keep) | null (drop)
+  saveImages: false, // inline attachments as data urls; or a TranscriptImageDownloader, or pick kinds (below)
+  resolveImageSrc: undefined, // (media, message, kind) => url | undefined (keep) | null (drop)
   threads: true, // fetch the latest message of each thread for its preview
   filePreviews: true, // download small code/text attachments to show them inline
   concurrency: 4, // parallel requests per step while resolving members, users, channels and files
