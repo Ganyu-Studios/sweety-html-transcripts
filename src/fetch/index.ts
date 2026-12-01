@@ -92,7 +92,9 @@ export interface FetchOptions {
   filePreviews?: boolean | FilePreviewOptions;
 
   /**
-   * Maximum parallel requests while resolving members, users and channels.
+   * Maximum parallel requests in each step of resolving members, users, channels and files. Steps
+   * that do not depend on each other (the guild, members, channels and files) run at the same time,
+   * each within this limit.
    *
    * @type {number | undefined}
    * @default 4
@@ -305,7 +307,8 @@ async function resolveWith(
   const guildId = channel.guild_id;
 
   // Guild and its roles.
-  if (guildId) {
+  const resolveGuild = async (): Promise<void> => {
+    if (!guildId) return;
     const found = await lookup.guild(guildId).catch((error: unknown) => {
       console.warn(`${TAG} Could not fetch guild ${guildId}:`, error);
       return null;
@@ -315,77 +318,98 @@ async function resolveWith(
       transcript.guild = found.guild;
       for (const role of found.roles) transcript.roles[role.id] = role;
     }
-  }
-
-  // Thread previews. Their authors need profiles too, so this runs before members are resolved.
-  if (options.threads !== false) {
-    const threads = messages
-      .map((message) => message.thread as { id: string; last_message_id?: string | null } | undefined)
-      .filter((thread): thread is { id: string; last_message_id: string } => Boolean(thread?.last_message_id));
-
-    await mapLimit(threads, concurrency, async (thread) => {
-      const last = await lookup
-        .get<APIMessage>(`/channels/${thread.id}/messages/${thread.last_message_id}`)
-        .catch(() => null);
-      if (!last) return;
-
-      transcript.threads[thread.id] = last;
-      addUser(last.author);
-    });
-  }
-
-  // Users mentioned only by syntax (e.g. inside an embed) are not in `mentions`.
-  const unknownUsers = [...mentioned.user].filter((id) => !transcript.users[id]);
-  await mapLimit(unknownUsers, concurrency, async (id) => {
-    addUser(await lookup.user(id).catch(() => undefined));
-  });
+  };
 
   // Members, for nicknames, guild avatars and role colors. Users that left the guild 404.
-  if (guildId) {
-    await mapLimit(Object.keys(transcript.users), concurrency, async (id) => {
-      const member = await lookup.member(guildId, id).catch(() => null);
-      if (!member) return;
+  const resolveMember = async (id: string): Promise<void> => {
+    if (!guildId) return;
+    const member = await lookup.member(guildId, id).catch(() => null);
+    if (!member) return;
 
-      const { user, ...rest } = member as APIGuildMember;
-      if (user) transcript.users[id] = { ...transcript.users[id], ...user };
-      transcript.members[id] = rest as TranscriptMember;
+    const { user, ...rest } = member as APIGuildMember;
+    if (user) transcript.users[id] = { ...transcript.users[id], ...user };
+    transcript.members[id] = rest as TranscriptMember;
+  };
+
+  // Users and their members. The members of the users the messages already name are asked for
+  // right away; thread previews and mentions add users whose members follow once they are known.
+  const resolveUsersAndMembers = async (): Promise<void> => {
+    const known = Object.keys(transcript.users);
+    const knownMembers = mapLimit(known, concurrency, resolveMember);
+
+    // Thread previews. Their authors need profiles too.
+    if (options.threads !== false) {
+      const threads = messages
+        .map((message) => message.thread as { id: string; last_message_id?: string | null } | undefined)
+        .filter((thread): thread is { id: string; last_message_id: string } => Boolean(thread?.last_message_id));
+
+      await mapLimit(threads, concurrency, async (thread) => {
+        const last = await lookup
+          .get<APIMessage>(`/channels/${thread.id}/messages/${thread.last_message_id}`)
+          .catch(() => null);
+        if (!last) return;
+
+        transcript.threads[thread.id] = last;
+        addUser(last.author);
+      });
+    }
+
+    // Users mentioned only by syntax (e.g. inside an embed) are not in `mentions`.
+    const unknownUsers = [...mentioned.user].filter((id) => !transcript.users[id]);
+    await mapLimit(unknownUsers, concurrency, async (id) => {
+      addUser(await lookup.user(id).catch(() => undefined));
     });
-  }
 
-  // Channels: one request for the whole guild when anything needs it, then the stragglers
-  // (threads and channels of other guilds are not in that list).
-  if (guildId && (needsGuildChannels || mentioned.channel.size > 0)) {
-    const channels = await lookup.guildChannels(guildId).catch(() => []);
-    for (const item of channels) transcript.channels[item.id] ??= item;
-  }
+    const added = Object.keys(transcript.users).filter((id) => !known.includes(id));
+    await Promise.all([knownMembers, mapLimit(added, concurrency, resolveMember)]);
+  };
 
   const forwards = messages.filter(
     (message) => message.message_reference?.type === MessageReferenceType.Forward && message.message_reference.guild_id
   );
 
-  const missingChannels = new Set(
-    [
-      ...mentioned.channel,
-      ...forwards.map((message) => message.message_reference!.channel_id),
-      channel.parent_id ?? undefined,
-    ].filter((id): id is string => id !== undefined && !transcript.channels[id])
-  );
+  // Channels: one request for the whole guild when anything needs it, then the stragglers
+  // (threads and channels of other guilds are not in that list).
+  const resolveChannels = async (): Promise<void> => {
+    if (guildId && (needsGuildChannels || mentioned.channel.size > 0)) {
+      const channels = await lookup.guildChannels(guildId).catch(() => []);
+      for (const item of channels) transcript.channels[item.id] ??= item;
+    }
 
-  await mapLimit([...missingChannels], concurrency, async (id) => {
-    const item = await lookup.channel(id).catch(() => null);
-    if (item) transcript.channels[id] = item;
-  });
+    const missingChannels = new Set(
+      [
+        ...mentioned.channel,
+        ...forwards.map((message) => message.message_reference!.channel_id),
+        channel.parent_id ?? undefined,
+      ].filter((id): id is string => id !== undefined && !transcript.channels[id])
+    );
+
+    await mapLimit([...missingChannels], concurrency, async (id) => {
+      const item = await lookup.channel(id).catch(() => null);
+      if (item) transcript.channels[id] = item;
+    });
+  };
 
   // Guilds forwarded messages came from. The bot is often not in them, which is fine.
-  const otherGuilds = new Set(
-    forwards.map((message) => message.message_reference!.guild_id!).filter((id) => id !== guildId)
-  );
-  await mapLimit([...otherGuilds], concurrency, async (id) => {
-    const guild = await lookup.guildInfo(id).catch(() => null);
-    if (guild) transcript.guilds[id] = guild;
-  });
+  const resolveOtherGuilds = async (): Promise<void> => {
+    const otherGuilds = new Set(
+      forwards.map((message) => message.message_reference!.guild_id!).filter((id) => id !== guildId)
+    );
+    await mapLimit([...otherGuilds], concurrency, async (id) => {
+      const guild = await lookup.guildInfo(id).catch(() => null);
+      if (guild) transcript.guilds[id] = guild;
+    });
+  };
 
-  await resolveFiles(transcript, options, concurrency);
+  // Each of these only needs the messages, so they run at the same time instead of one after
+  // another: the first transcript of a channel waits for a few round trips instead of one per step.
+  await Promise.all([
+    resolveGuild(),
+    resolveUsersAndMembers(),
+    resolveChannels(),
+    resolveOtherGuilds(),
+    resolveFiles(transcript, options, concurrency),
+  ]);
 
   return transcript;
 }

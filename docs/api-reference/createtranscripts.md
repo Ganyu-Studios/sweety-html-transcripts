@@ -50,7 +50,7 @@ await transcripts.fetch(channelId, {
   resolveImageSrc: undefined, // (media, message) => url | undefined (keep) | null (drop)
   threads: true, // fetch the latest message of each thread for its preview
   filePreviews: true, // download small code/text attachments to show them inline
-  concurrency: 4, // parallel requests while resolving members, users and channels
+  concurrency: 4, // parallel requests per step while resolving members, users, channels and files
 });
 ```
 

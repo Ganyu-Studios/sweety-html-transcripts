@@ -74,6 +74,34 @@ test('fetch resolves each member once, and replies come inline without extra req
   assert.equal(transcript.members[bob.id], undefined, 'a user that is not a member is simply absent');
 });
 
+test('fetch asks for the guild and the members at the same time', async () => {
+  const adapter = fakeAdapter([message({ author: alice, content: 'hi' })], { [alice.id]: { nick: 'Ali' } });
+  const get = adapter.get.bind(adapter);
+  const inFlight = new Set<string>();
+  const overlaps: string[][] = [];
+  adapter.get = async (route, query) => {
+    inFlight.add(route);
+    if (inFlight.size > 1) overlaps.push([...inFlight]);
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      return await get(route, query);
+    } finally {
+      inFlight.delete(route);
+    }
+  };
+
+  const transcript = await createTranscripts(adapter).fetch(CHANNEL_ID);
+
+  assert.ok(
+    overlaps.some(
+      (routes) => routes.includes(`/guilds/${GUILD_ID}`) && routes.some((route) => route.includes('/members/'))
+    ),
+    'the guild and the members are requested concurrently'
+  );
+  assert.equal(transcript.guild?.id, GUILD_ID);
+  assert.equal(transcript.members[alice.id]?.nick, 'Ali');
+});
+
 test('the transcript is plain JSON and renders the same after a round trip', async () => {
   const transcripts = createTranscripts(fakeAdapter([message({ content: 'hello **there**' })]));
   const transcript = await transcripts.fetch(CHANNEL_ID);
