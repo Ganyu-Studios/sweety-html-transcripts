@@ -1,6 +1,5 @@
 import type { APIMessage, APIMessageSnapshotFields } from 'discord-api-types/v10';
 import { ChannelType, InteractionType, MessageFlags, MessageReferenceType, MessageType } from 'discord-api-types/v10';
-import { cdn } from '../../utils/cdn';
 import { hasFlag } from '../../utils/utils';
 import type { RenderContext } from '../context';
 import type { Child } from '../jsx';
@@ -50,6 +49,10 @@ export function Message({ ctx, message }: MessageProps): Child {
   const author = message.author;
   const channel = ctx.transcript.channel;
   const isThread = channel.type === ChannelType.PublicThread || channel.type === ChannelType.PrivateThread;
+  const edited = message.edited_timestamp !== null;
+  // Server rendering cannot see what is inside a message, so it is told when there is no text
+  // (nor forwards, which sit with it) to put "(edited)" under the attachments, embeds and components.
+  const noText = edited && !message.content && (message.message_snapshots ?? []).length === 0;
 
   return (
     <discord-message
@@ -57,7 +60,8 @@ export function Message({ ctx, message }: MessageProps): Child {
       {...identity(ctx, message)}
       timestamp={message.timestamp}
       raw-timestamp={message.timestamp}
-      edited={message.edited_timestamp !== null}
+      edited={edited}
+      no-text={noText}
       highlight={message.mention_everyone}
       ephemeral={hasFlag(message.flags, MessageFlags.Ephemeral)}
       server={hasFlag(message.flags, MessageFlags.IsCrosspost)}
@@ -292,7 +296,7 @@ function Forwarded({ ctx, message, snapshot, index }: ForwardedProps): Child {
 
   return (
     <discord-forwarded-message
-      guild-icon={guild?.icon ? cdn.guildIcon(guild.id, guild.icon, { size: 32, extension: 'png' }) : undefined}
+      guild-icon={ctx.guildIcon(guild, { size: 32, extension: 'png' })}
       channel-name={channel?.name ?? (href ? ctx.locale.originalMessage : undefined)}
       href={href}
       timestamp={snapshot.timestamp}

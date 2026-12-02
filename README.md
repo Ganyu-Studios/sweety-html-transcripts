@@ -148,7 +148,7 @@ By default the components render in the viewer's browser from the
 [@penwin/discord-components-core](https://github.com/Ganyu-Studios/discord-components) bundle.
 `mode: 'server'` pre-renders them to declarative shadow DOM instead, so the transcript paints
 instantly and stays readable before (or without) the bundle. It costs file size, roughly 6× for a
-large channel, and needs the optional dependency, 4.7.6 or later:
+large channel, and needs the optional dependency, 4.7.7 or later:
 
 ```shell
 pnpm add @penwin/discord-components-core
@@ -170,11 +170,11 @@ await transcripts.fetch(channelId, {
   limit: Infinity, // newest messages to fetch; Infinity (or -1) fetches the whole channel
   before: undefined, // only messages before this message id
   filter: (message) => true, // e.g. (message) => !message.author.bot
-  saveImages: false, // inline images as data urls, or a configured TranscriptImageDownloader
-  resolveImageSrc: undefined, // (media, message) => url | undefined (keep) | null (drop)
+  saveImages: false, // inline attachments as data urls; or a TranscriptImageDownloader, or pick kinds (below)
+  resolveImageSrc: undefined, // (media, message, kind) => url | undefined (keep) | null (drop)
   threads: true, // fetch the latest message of each thread for its preview
   filePreviews: true, // download small code/text attachments to show them inline
-  concurrency: 4, // parallel requests while resolving members, users and channels
+  concurrency: 4, // parallel requests per step while resolving members, users, channels and files
 });
 ```
 

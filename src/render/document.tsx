@@ -1,12 +1,11 @@
 import { devDependencies, name as packageName } from '../../package.json';
-import { cdn } from '../utils/cdn';
 import { isDM } from '../utils/channels';
 import { stringifyForScript } from '../utils/utils';
 import type { RenderContext } from './context';
 import { SWEETY_ICON } from './icon';
 import type { Child } from './jsx';
 import { h, raw, renderChild } from './jsx';
-import { GOTO_SCRIPT, LOCAL_TIME_SCRIPT } from './scripts';
+import { END_KEY_SCRIPT, GOTO_SCRIPT, LOCAL_TIME_SCRIPT, SAVED_IMAGES_SCRIPT } from './scripts';
 import { STYLES } from './styles';
 
 /**
@@ -84,9 +83,10 @@ export function Document({
       ? undefined
       : options.favicon && options.favicon !== 'guild'
         ? options.favicon
-        : guild?.icon
-          ? cdn.guildIcon(guild.id, guild.icon, { size: 32, extension: 'png' })
-          : SWEETY_ICON;
+        : (ctx.guildIcon(guild, { size: 32, extension: 'png' }) ?? SWEETY_ICON);
+
+  // After the favicon, the last saved image the page uses.
+  const savedImages = Object.keys(ctx.savedImages).length > 0 ? ctx.savedImages : null;
 
   const config = {
     profiles: ctx.profiles,
@@ -108,12 +108,19 @@ export function Document({
         <script>{raw(`window.$discordMessage=${stringifyForScript(config)};`)}</script>
         {selectMenus && <script>{raw(`window.$discordSelectMenu=${stringifyForScript(selectMenus)};`)}</script>}
         <script>{raw(GOTO_SCRIPT)}</script>
+        <script>{raw(END_KEY_SCRIPT)}</script>
         <script>{raw(LOCAL_TIME_SCRIPT)}</script>
         <script type="module" src={`${base}/dist/bundle/index.mjs`}></script>
       </head>
       <body>
         {raw(body)}
         {afterBody}
+        {savedImages && (
+          <script type="application/json" id="sweety-images">
+            {raw(stringifyForScript(savedImages))}
+          </script>
+        )}
+        {savedImages && <script>{raw(SAVED_IMAGES_SCRIPT)}</script>}
       </body>
     </html>
   )}`;

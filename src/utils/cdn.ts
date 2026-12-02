@@ -1,4 +1,4 @@
-import type { ImageSize } from 'discord-api-types/v10';
+import type { APIUser, ImageSize } from 'discord-api-types/v10';
 import { ImageFormat } from 'discord-api-types/v10';
 
 /**
@@ -206,3 +206,72 @@ export class BaseCDN {
  * The URL builder for Discord's CDN.
  */
 export const cdn = new BaseCDN(CDN_URL);
+
+/**
+ * The avatar size saved with `saveImages: { avatars: true }`, the one messages show. Smaller
+ * avatars (replies, select menus) use the same saved copy.
+ */
+export const SAVED_AVATAR_SIZE = 64;
+
+/**
+ * The server icon size saved with `saveImages: { icon: true }`, the one the header shows. The
+ * page icon and forwards use the same saved copy.
+ */
+export const SAVED_ICON_SIZE = 128;
+
+/**
+ * The avatar a user shows in a server: the member's server avatar, else the user's, else one of
+ * Discord's default avatars.
+ *
+ * @param {Pick<APIUser, 'id' | 'avatar' | 'discriminator'>} user - The user.
+ * @param {string | null | undefined} memberAvatar - The member's server avatar hash, if any.
+ * @param {string | undefined} guildId - The server, for member avatars.
+ * @param {ImageSize} size - The size in pixels.
+ * @returns {string} The URL.
+ */
+export function avatarURL(
+  user: Pick<APIUser, 'id' | 'avatar' | 'discriminator'>,
+  memberAvatar: string | null | undefined,
+  guildId: string | undefined,
+  size: ImageSize
+): string {
+  if (memberAvatar && guildId) return cdn.memberAvatar(guildId, user.id, memberAvatar, { size });
+  if (user.avatar) return cdn.userAvatar(user.id, user.avatar, { size });
+
+  const index =
+    !user.discriminator || user.discriminator === '0'
+      ? Number((BigInt(user.id) >> 22n) % 6n)
+      : Number(user.discriminator) % 5;
+  return cdn.defaultUserAvatar(index);
+}
+
+/**
+ * The query parameters that sign an attachment URL. They change from one fetch to the next and
+ * between a message and its forwards, while the file stays the same.
+ */
+const ATTACHMENT_SIGNATURE = ['ex', 'is', 'hm'];
+
+/**
+ * The URL a saved image is kept under: the URL itself, without the signature of a Discord
+ * attachment, so the same file is saved once however it was signed. The page script that swaps saved
+ * images in (`SAVED_IMAGES_SCRIPT`) works the key out the same way.
+ *
+ * @param {string} url - The image URL.
+ * @returns {string} The key.
+ */
+export function savedImageKey(url: string): string {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return url;
+  }
+
+  const attachment =
+    (parsed.hostname === 'cdn.discordapp.com' || parsed.hostname === 'media.discordapp.net') &&
+    /^\/(?:ephemeral-)?attachments\//.test(parsed.pathname);
+  if (!attachment || !ATTACHMENT_SIGNATURE.some((name) => parsed.searchParams.has(name))) return url;
+
+  for (const name of ATTACHMENT_SIGNATURE) parsed.searchParams.delete(name);
+  return parsed.toString();
+}

@@ -1,7 +1,8 @@
 import type { APIRole, APIUser } from 'discord-api-types/v10';
 import { UserFlags } from 'discord-api-types/v10';
-import type { Transcript, TranscriptMember } from '../model';
-import { cdn } from '../utils/cdn';
+import type { Transcript, TranscriptGuild, TranscriptMember } from '../model';
+import type { CDNUrlOptions } from '../utils/cdn';
+import { avatarURL, cdn, SAVED_AVATAR_SIZE, SAVED_ICON_SIZE, savedImageKey } from '../utils/cdn';
 import { hasFlag, toHex } from '../utils/utils';
 import type { DeepPartial, Locale, LocaleName } from './locales';
 
@@ -273,6 +274,15 @@ export class RenderContext {
   public readonly selectMenus: SelectMenuUsage = { users: false, roles: false, channels: false };
 
   /**
+   * The saved images the page shows, as data URLs by {@link savedImageKey} of the URL the markup
+   * uses for them. The page holds each one once, and a script puts it in place of every URL with
+   * that key (see `SAVED_IMAGES_SCRIPT`).
+   *
+   * @type {Record<string, string>}
+   */
+  public readonly savedImages: Record<string, string> = {};
+
+  /**
    * Each user's highest colored role, once worked out.
    *
    * @type {Map<string, APIRole | null>}
@@ -374,21 +384,62 @@ export class RenderContext {
 
   /**
    * The avatar Discord shows for a user here: the guild avatar, the user avatar, or a default one.
+   * A saved copy wins, whatever the size.
    *
    * @param {Pick<APIUser, 'id' | 'avatar' | 'discriminator'>} user - The user.
    * @param {32 | 64 | 128} [size] - The image size, in pixels.
    * @returns {string} The avatar URL.
    */
   public avatar(user: Pick<APIUser, 'id' | 'avatar' | 'discriminator'>, size: 32 | 64 | 128 = 64): string {
-    const member = this.member(user.id);
-    if (member?.avatar && this.guildId) return cdn.memberAvatar(this.guildId, user.id, member.avatar, { size });
-    if (user.avatar) return cdn.userAvatar(user.id, user.avatar, { size });
+    const memberAvatar = this.member(user.id)?.avatar;
+    // An avatar is never dropped: `null` keeps the original too.
+    return (
+      this.saved(avatarURL(user, memberAvatar, this.guildId, SAVED_AVATAR_SIZE)) ??
+      avatarURL(user, memberAvatar, this.guildId, size)
+    );
+  }
 
-    const index =
-      !user.discriminator || user.discriminator === '0'
-        ? Number((BigInt(user.id) >> 22n) % 6n)
-        : Number(user.discriminator) % 5;
-    return cdn.defaultUserAvatar(index);
+  /**
+   * A server's icon. A saved copy wins, whatever the size.
+   *
+   * @param {Pick<TranscriptGuild, 'id' | 'icon'> | null | undefined} guild - The server.
+   * @param {CDNUrlOptions} options - Size and format.
+   * @returns {string | undefined} The icon URL, or `undefined` when the server has none.
+   */
+  public guildIcon(
+    guild: Pick<TranscriptGuild, 'id' | 'icon'> | null | undefined,
+    options: CDNUrlOptions
+  ): string | undefined {
+    if (!guild?.icon) return undefined;
+    return (
+      this.saved(cdn.guildIcon(guild.id, guild.icon, { size: SAVED_ICON_SIZE })) ??
+      cdn.guildIcon(guild.id, guild.icon, options)
+    );
+  }
+
+  /**
+   * Where the page shows a saved image from.
+   *
+   * A data URL is written once into the page (see {@link RenderContext.savedImages}) and the markup
+   * keeps the original URL, which a script swaps for the copy: an image used many times, like an
+   * avatar or the server icon, is not repeated, nor a file signed differently in a forward. A URL of
+   * the caller's own is used as it is.
+   *
+   * @param {string} url - The URL the image is shown from.
+   * @returns {string | null | undefined} The URL to write, `null` when it was dropped, or `undefined` when nothing was saved.
+   */
+  private saved(url: string): string | null | undefined {
+    // Transcripts from earlier versions keep attachments under their signed URL.
+    const key = savedImageKey(url);
+    const { assets } = this.transcript;
+    const found = Object.hasOwn(assets, url) ? url : Object.hasOwn(assets, key) ? key : undefined;
+    if (found === undefined) return undefined;
+
+    const source = assets[found]!;
+    if (source === null || !source.startsWith('data:')) return source;
+
+    this.savedImages[key] = source;
+    return url;
   }
 
   /**
@@ -444,6 +495,7 @@ export class RenderContext {
    * @returns {string | null} The source, or `null` to leave the media out.
    */
   public media(url: string, fallback = url): string | null {
-    return url in this.transcript.assets ? this.transcript.assets[url]! : fallback;
+    const saved = this.saved(url);
+    return saved === undefined ? fallback : saved;
   }
 }

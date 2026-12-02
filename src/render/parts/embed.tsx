@@ -37,7 +37,8 @@ export function Embed({ ctx, embed }: EmbedProps): Child {
   // Image, video and gifv embeds are link unfurls Discord draws as bare media.
   if (embed.type === EmbedType.Image || embed.type === EmbedType.Video || embed.type === EmbedType.GIFV) {
     const media = embed.video ?? embed.thumbnail ?? embed.image;
-    const source = media?.proxy_url ?? media?.url;
+    const url = media?.proxy_url ?? media?.url;
+    const source = url && ctx.media(url);
     if (!media || !source) return null;
 
     return (
@@ -56,7 +57,9 @@ export function Embed({ ctx, embed }: EmbedProps): Child {
   }
 
   const isArticle = embed.type === EmbedType.Article;
-  const thumbnail = embed.thumbnail?.proxy_url ?? embed.thumbnail?.url;
+  // Saved copies are keyed by the url shown here; a dropped image is left out.
+  const image = (url: string | undefined): string | undefined => (url && ctx.media(url)) || undefined;
+  const thumbnail = image(embed.thumbnail?.proxy_url ?? embed.thumbnail?.url);
 
   return (
     <discord-embed
@@ -65,9 +68,9 @@ export function Embed({ ctx, embed }: EmbedProps): Child {
       url={embed.url}
       color={toHex(embed.color)}
       author-name={embed.author?.name}
-      author-image={embed.author?.proxy_icon_url ?? embed.author?.icon_url}
+      author-image={image(embed.author?.proxy_icon_url ?? embed.author?.icon_url)}
       author-url={embed.author?.url}
-      image={embed.image?.proxy_url ?? embed.image?.url ?? (isArticle ? thumbnail : undefined)}
+      image={image(embed.image?.proxy_url ?? embed.image?.url) ?? (isArticle ? thumbnail : undefined)}
       thumbnail={isArticle ? undefined : thumbnail}
       provider={embed.provider?.name}
     >
@@ -97,7 +100,7 @@ export function Embed({ ctx, embed }: EmbedProps): Child {
       {embed.footer && (
         <discord-embed-footer
           slot="footer"
-          footer-image={embed.footer.proxy_icon_url ?? embed.footer.icon_url}
+          footer-image={image(embed.footer.proxy_icon_url ?? embed.footer.icon_url)}
           timestamp={embed.timestamp}
         >
           {embed.footer.text}
