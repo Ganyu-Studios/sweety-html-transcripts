@@ -5,7 +5,7 @@ import type { RenderContext } from './context';
 import { SWEETY_ICON } from './icon';
 import type { Child } from './jsx';
 import { h, raw, renderChild } from './jsx';
-import { END_KEY_SCRIPT, GOTO_SCRIPT, LOCAL_TIME_SCRIPT } from './scripts';
+import { END_KEY_SCRIPT, GOTO_SCRIPT, LOCAL_TIME_SCRIPT, SAVED_IMAGES_SCRIPT } from './scripts';
 import { STYLES } from './styles';
 
 /**
@@ -85,6 +85,9 @@ export function Document({
         ? options.favicon
         : (ctx.guildIcon(guild, { size: 32, extension: 'png' }) ?? SWEETY_ICON);
 
+  // After the favicon, the last saved image the page uses.
+  const savedImages = Object.keys(ctx.savedImages).length > 0 ? ctx.savedImages : null;
+
   const config = {
     profiles: ctx.profiles,
     defaultTheme: options.theme === 'light' ? 'light' : 'dark',
@@ -112,6 +115,12 @@ export function Document({
       <body>
         {raw(body)}
         {afterBody}
+        {savedImages && (
+          <script type="application/json" id="sweety-images">
+            {raw(stringifyForScript(savedImages))}
+          </script>
+        )}
+        {savedImages && <script>{raw(SAVED_IMAGES_SCRIPT)}</script>}
       </body>
     </html>
   )}`;

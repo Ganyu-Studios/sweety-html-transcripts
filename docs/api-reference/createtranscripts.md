@@ -75,6 +75,10 @@ await transcripts.fetch(channelId, {
 Each kind is off unless set to `true`. With `resolveImageSrc`, the same kinds go to your callback
 instead of the downloader, with the kind as its third argument.
 
+The page holds each saved image once, however many times it appears (an avatar, the server icon),
+and a small script puts it in place. Without JavaScript, as with `mode: 'server'` in a viewer that
+blocks scripts, images load from their Discord URLs instead.
+
 ### Render
 
 ```ts

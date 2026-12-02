@@ -50,3 +50,53 @@ export const LOCAL_TIME_SCRIPT = `document.addEventListener('DOMContentLoaded', 
     if (!isNaN(date)) time.textContent = date.toLocaleString(document.documentElement.lang, { dateStyle: 'long', timeStyle: 'short' });
   }
 });`;
+
+/**
+ * Puts saved images in place. The page holds each saved image once, as a data URL in
+ * `#sweety-images` keyed by the URL the markup uses for it, and this swaps it in: in the attributes
+ * the components read, in the profiles and select menu data, in the page icon and, in server mode,
+ * in the images already rendered into shadow roots. Each image becomes one blob URL that every use
+ * shares: setting a data URL on each use costs a copy and a decode per element.
+ *
+ * It runs at the end of the body, before the component bundle, which is a module and waits for
+ * the document to be parsed. Without scripts the markup keeps the original Discord URLs.
+ */
+export const SAVED_IMAGES_SCRIPT = `(() => {
+  const images = JSON.parse(document.getElementById('sweety-images').textContent);
+  const blobs = new Map();
+  const decode = (base64) => {
+    if (Uint8Array.fromBase64) return Uint8Array.fromBase64(base64);
+    const text = atob(base64);
+    const bytes = new Uint8Array(text.length);
+    for (let index = 0; index < text.length; index++) bytes[index] = text.charCodeAt(index);
+    return bytes;
+  };
+  const saved = (url) => {
+    if (!url || !Object.hasOwn(images, url)) return undefined;
+    if (!blobs.has(url)) {
+      const data = images[url];
+      const comma = data.indexOf(',');
+      const type = data.slice(5, comma).replace(/;base64$/, '');
+      blobs.set(url, URL.createObjectURL(new Blob([decode(data.slice(comma + 1))], { type })));
+    }
+    return blobs.get(url);
+  };
+  const swap = (element, name) => {
+    const url = saved(element.getAttribute(name));
+    if (url) element.setAttribute(name, url);
+  };
+  const names = ['media', 'avatar', 'icon', 'guild-icon', 'thumbnail', 'image', 'author-image', 'footer-image'];
+  const selector = names.map((name) => '[' + name + ']').join(',');
+  const server = document.getElementById('sweety-styles') !== null;
+  const visit = (root) => {
+    for (const element of root.querySelectorAll(selector)) for (const name of names) swap(element, name);
+    if (!server) return;
+    for (const image of root.querySelectorAll('img[src]')) swap(image, 'src');
+    for (const element of root.querySelectorAll('*')) if (element.shadowRoot) visit(element.shadowRoot);
+  };
+  visit(document);
+  const icon = document.querySelector('link[rel="icon"]');
+  if (icon) swap(icon, 'href');
+  for (const profile of Object.values(window.$discordMessage?.profiles ?? {})) profile.avatar = saved(profile.avatar) ?? profile.avatar;
+  for (const user of window.$discordSelectMenu?.users ?? []) user.avatarUrl = saved(user.avatarUrl) ?? user.avatarUrl;
+})();`;

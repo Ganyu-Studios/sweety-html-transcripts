@@ -274,6 +274,14 @@ export class RenderContext {
   public readonly selectMenus: SelectMenuUsage = { users: false, roles: false, channels: false };
 
   /**
+   * The saved images the page shows, as data URLs by the URL the markup uses for them. The page
+   * holds each one once, and a script puts it in place of that URL (see `SAVED_IMAGES_SCRIPT`).
+   *
+   * @type {Record<string, string>}
+   */
+  public readonly savedImages: Record<string, string> = {};
+
+  /**
    * Each user's highest colored role, once worked out.
    *
    * @type {Map<string, APIRole | null>}
@@ -383,6 +391,7 @@ export class RenderContext {
    */
   public avatar(user: Pick<APIUser, 'id' | 'avatar' | 'discriminator'>, size: 32 | 64 | 128 = 64): string {
     const memberAvatar = this.member(user.id)?.avatar;
+    // An avatar is never dropped: `null` keeps the original too.
     return (
       this.saved(avatarURL(user, memberAvatar, this.guildId, SAVED_AVATAR_SIZE)) ??
       avatarURL(user, memberAvatar, this.guildId, size)
@@ -408,13 +417,22 @@ export class RenderContext {
   }
 
   /**
-   * The saved copy of an image that is never dropped (avatars and icons).
+   * Where the page shows a saved image from.
+   *
+   * A data URL is written once into the page (see {@link RenderContext.savedImages}) and the markup
+   * keeps the original URL, which a script swaps for the copy: an image used many times, like an
+   * avatar or the server icon, is not repeated. A URL of the caller's own is used as it is.
    *
    * @param {string} url - The URL it was saved under.
-   * @returns {string | undefined} The copy, if there is one.
+   * @returns {string | null | undefined} The URL to write, `null` when it was dropped, or `undefined` when nothing was saved.
    */
-  private saved(url: string): string | undefined {
-    return this.transcript.assets[url] ?? undefined;
+  private saved(url: string): string | null | undefined {
+    if (!Object.hasOwn(this.transcript.assets, url)) return undefined;
+    const source = this.transcript.assets[url]!;
+    if (source === null || !source.startsWith('data:')) return source;
+
+    this.savedImages[url] = source;
+    return url;
   }
 
   /**
@@ -470,6 +488,7 @@ export class RenderContext {
    * @returns {string | null} The source, or `null` to leave the media out.
    */
   public media(url: string, fallback = url): string | null {
-    return url in this.transcript.assets ? this.transcript.assets[url]! : fallback;
+    const saved = this.saved(url);
+    return saved === undefined ? fallback : saved;
   }
 }

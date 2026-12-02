@@ -19,6 +19,14 @@ import {
 import { h, raw, renderChild } from '../../src/render/jsx';
 import { alice, bob, bot, CHANNEL_ID, fakeAdapter, GUILD_ID, message, moderator } from '../fixtures';
 
+/**
+ * A string as a literal regular expression.
+ *
+ * @param {string} text - The text.
+ * @returns {string} The pattern.
+ */
+const escapeRegExp = (text: string): string => text.replace(/[$()*+.?[\\\]^{|}]/g, '\\$&');
+
 test('jsx escapes text and attributes, and only raw() bypasses it', () => {
   const html = renderChild(
     <div title={'"><script>'} hidden={false} open>
@@ -186,7 +194,7 @@ test('saveImages picks which kinds of images are saved, and the render shows the
     saveImages: { avatars: true, icon: true, thumbnails: true },
     resolveImageSrc: (media, from, kind) => {
       resolved.push([kind, media.url, from.id]);
-      return `data:saved,${kind}`;
+      return `data:image/png;base64,${Buffer.from(media.url).toString('base64')}`;
     },
   });
 
@@ -213,16 +221,61 @@ test('saveImages picks which kinds of images are saved, and the render shows the
     "an avatar comes with its user's first message"
   );
 
+  // The markup keeps the urls the images were saved under, and the page holds each copy once.
   const html = transcripts.render(transcript);
-  assert.match(html, /<link rel="icon" href="data:saved,icon"/);
-  assert.match(html, /<discord-transcript-header[^>]* icon="data:saved,icon"/);
-  assert.match(html, /"avatar":"data:saved,avatars"/);
-  assert.match(html, /thumbnail="data:saved,thumbnails"/);
-  assert.match(html, /author-image="data:saved,thumbnails"/);
-  assert.match(html, /footer-image="data:saved,thumbnails"/);
-  assert.match(html, /<discord-thumbnail media="data:saved,thumbnails"/);
-  assert.match(html, /<discord-media-gallery-item slot="media-1" media="data:saved,thumbnails"/);
+  const icon = `https://cdn.discordapp.com/icons/${GUILD_ID}/guildicon.png?size=128`;
+  const avatar = `https://cdn.discordapp.com/guilds/${GUILD_ID}/users/${alice.id}/avatars/memberavatar.png?size=64`;
+  assert.match(
+    html,
+    new RegExp(`<link rel="icon" href="${escapeRegExp(icon)}"`),
+    'the favicon uses the saved 128px icon'
+  );
+  assert.match(html, new RegExp(`<discord-transcript-header[^>]* icon="${escapeRegExp(icon)}"`));
+  assert.ok(html.includes(`"avatar":"${avatar}"`));
+  assert.match(html, /thumbnail="https:\/\/images\.test\/thumb\.png"/);
+  assert.match(html, /author-image="https:\/\/x\.test\/author\.png"/);
+  assert.match(html, /<discord-media-gallery-item slot="media-1" media="https:\/\/x\.test\/gallery\.png"/);
+
+  const store = html.match(/<script type="application\/json" id="sweety-images">(.*?)<\/script>/)?.[1];
+  assert.ok(store, 'the saved images are written into the page');
+  const images = JSON.parse(store) as Record<string, string>;
+  assert.deepEqual(
+    Object.keys(images).sort(),
+    Object.keys(transcript.assets)
+      .filter((url) => url !== upload.url)
+      .sort()
+  );
+  for (const data of Object.values(images))
+    assert.equal(html.split(data).length - 1, 1, 'each saved image appears once');
   assert.ok(html.includes(upload.url), 'the attachment keeps its url');
+});
+
+test('saved images are swapped in by url, and a url of your own is written as it is', async () => {
+  const upload = {
+    id: '1',
+    filename: 'photo.png',
+    size: 10,
+    url: 'https://cdn.discordapp.com/attachments/1/1/photo.png',
+    proxy_url: 'https://media.discordapp.net/attachments/1/1/photo.png',
+    content_type: 'image/png',
+    width: 10,
+    height: 10,
+  };
+  const transcripts = createTranscripts(fakeAdapter([message({ attachments: [upload] })]));
+  const hosted = await transcripts.fetch(CHANNEL_ID, { resolveImageSrc: () => 'https://my.host/photo.png' });
+  const html = transcripts.render(hosted);
+  assert.match(html, /media="https:\/\/my\.host\/photo\.png"/);
+  assert.ok(!html.includes('id="sweety-images"'), 'nothing to swap in');
+
+  const saved = { ...hosted, assets: { [upload.url]: 'data:image/png;base64,AQI=' } };
+  const page = transcripts.render(saved);
+  assert.match(page, new RegExp(`media="${escapeRegExp(upload.url)}"`));
+  assert.ok(
+    page.includes(
+      '<script type="application/json" id="sweety-images">{"https://cdn.discordapp.com/attachments/1/1/photo.png":"data:image/png;base64,AQI="}</script>'
+    )
+  );
+  assert.equal(page.split('data:image/png;base64,AQI=').length - 1, 1);
 });
 
 test('without a saveImages object, only attachments are saved', async () => {
