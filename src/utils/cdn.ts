@@ -244,3 +244,34 @@ export function avatarURL(
       : Number(user.discriminator) % 5;
   return cdn.defaultUserAvatar(index);
 }
+
+/**
+ * The query parameters that sign an attachment URL. They change from one fetch to the next and
+ * between a message and its forwards, while the file stays the same.
+ */
+const ATTACHMENT_SIGNATURE = ['ex', 'is', 'hm'];
+
+/**
+ * The URL a saved image is kept under: the URL itself, without the signature of a Discord
+ * attachment, so the same file is saved once however it was signed. The page script that swaps saved
+ * images in (`SAVED_IMAGES_SCRIPT`) works the key out the same way.
+ *
+ * @param {string} url - The image URL.
+ * @returns {string} The key.
+ */
+export function savedImageKey(url: string): string {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return url;
+  }
+
+  const attachment =
+    (parsed.hostname === 'cdn.discordapp.com' || parsed.hostname === 'media.discordapp.net') &&
+    /^\/(?:ephemeral-)?attachments\//.test(parsed.pathname);
+  if (!attachment || !ATTACHMENT_SIGNATURE.some((name) => parsed.searchParams.has(name))) return url;
+
+  for (const name of ATTACHMENT_SIGNATURE) parsed.searchParams.delete(name);
+  return parsed.toString();
+}

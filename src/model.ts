@@ -189,8 +189,9 @@ export interface Transcript {
   files: Record<string, string>;
 
   /**
-   * Replacement sources for media, by original URL: a data URL when images were saved, `null` to
-   * drop the attachment from the transcript.
+   * Replacement sources for media, by original URL (an attachment's without its signature, see
+   * `savedImageKey`): a data URL when images were saved, `null` to drop the attachment from the
+   * transcript.
    *
    * @type {Record<string, string | null>}
    */

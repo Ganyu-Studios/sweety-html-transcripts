@@ -17,6 +17,7 @@ import {
   TranscriptImageDownloader,
 } from '../../src';
 import { h, raw, renderChild } from '../../src/render/jsx';
+import { savedImageKey } from '../../src/utils/cdn';
 import { alice, bob, bot, CHANNEL_ID, fakeAdapter, GUILD_ID, message, moderator } from '../fixtures';
 
 /**
@@ -276,6 +277,77 @@ test('saved images are swapped in by url, and a url of your own is written as it
     )
   );
   assert.equal(page.split('data:image/png;base64,AQI=').length - 1, 1);
+});
+
+test('an attachment signed differently in a forward is saved and written once', async () => {
+  const file = 'https://cdn.discordapp.com/attachments/1/2/photo.png';
+  const attachment = (signature: string) => ({
+    id: '2',
+    filename: 'photo.png',
+    size: 10,
+    url: `${file}?ex=${signature}&is=${signature}&hm=${signature}&`,
+    proxy_url: `https://media.discordapp.net/attachments/1/2/photo.png?ex=${signature}`,
+    content_type: 'image/png',
+    width: 10,
+    height: 10,
+  });
+  const original = message({ attachments: [attachment('aa')] });
+  const forward = message({
+    message_reference: { type: 1, channel_id: CHANNEL_ID, message_id: original.id },
+    message_snapshots: [
+      {
+        message: {
+          type: 0,
+          content: '',
+          timestamp: original.timestamp,
+          edited_timestamp: null,
+          flags: 0,
+          mentions: [],
+          mention_roles: [],
+          attachments: [attachment('bb')],
+          embeds: [],
+          components: [],
+        },
+      },
+    ],
+  } as Partial<APIMessage>);
+
+  let downloads = 0;
+  const transcripts = createTranscripts(fakeAdapter([original, forward]));
+  const transcript = await transcripts.fetch(CHANNEL_ID, {
+    resolveImageSrc: () => {
+      downloads++;
+      return 'data:image/png;base64,AQI=';
+    },
+  });
+
+  assert.equal(downloads, 1, 'one download for both signatures');
+  assert.deepEqual(Object.keys(transcript.assets), [file]);
+  const html = transcripts.render(transcript);
+  assert.ok(html.includes(`media="${attachment('aa').url.replaceAll('&', '&amp;')}"`), 'each keeps its own url');
+  assert.ok(html.includes(`media="${attachment('bb').url.replaceAll('&', '&amp;')}"`));
+  assert.equal(html.split('data:image/png;base64,AQI=').length - 1, 1, 'the page holds the image once');
+  assert.ok(html.includes(`"${file}":"data:image/png;base64,AQI="`));
+  // A transcript saved by an earlier version keeps the signed url; it renders the same.
+  const older = transcripts.render({ ...transcript, assets: { [attachment('aa').url]: 'data:image/png;base64,AQI=' } });
+  assert.ok(older.includes(`"${file}":"data:image/png;base64,AQI="`));
+});
+
+test('savedImageKey drops only the signature of Discord attachments', () => {
+  assert.equal(
+    savedImageKey('https://cdn.discordapp.com/attachments/1/2/a.png?ex=1&is=2&hm=3&'),
+    'https://cdn.discordapp.com/attachments/1/2/a.png'
+  );
+  assert.equal(
+    savedImageKey('https://media.discordapp.net/attachments/1/2/a.png?ex=1&is=2&hm=3&format=webp&width=10'),
+    'https://media.discordapp.net/attachments/1/2/a.png?format=webp&width=10'
+  );
+  assert.equal(
+    savedImageKey('https://cdn.discordapp.com/avatars/1/a.png?size=64'),
+    'https://cdn.discordapp.com/avatars/1/a.png?size=64'
+  );
+  assert.equal(savedImageKey('https://x.test/attachments/a.png?ex=1'), 'https://x.test/attachments/a.png?ex=1');
+  assert.equal(savedImageKey('not a url'), 'not a url');
 });
 
 test('without a saveImages object, only attachments are saved', async () => {

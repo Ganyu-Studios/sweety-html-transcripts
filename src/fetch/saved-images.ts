@@ -8,7 +8,7 @@ import type {
 } from 'discord-api-types/v10';
 import { ComponentType, EmbedType } from 'discord-api-types/v10';
 import type { Transcript } from '../model';
-import { avatarURL, cdn, SAVED_AVATAR_SIZE, SAVED_ICON_SIZE } from '../utils/cdn';
+import { avatarURL, cdn, SAVED_AVATAR_SIZE, SAVED_ICON_SIZE, savedImageKey } from '../utils/cdn';
 import type { ImageKind, MediaSource, ResolveImageCallback, SaveImagesOptions } from './images';
 import { TranscriptImageDownloader } from './images';
 
@@ -111,12 +111,13 @@ export class ImageQueue {
    * A job that saves one image, or `undefined` when it is not wanted or already queued.
    *
    * @param {ImageKind} kind - What the image is.
-   * @param {string} key - The url the renderer looks it up by.
+   * @param {string} url - The url the renderer looks it up by; saved under {@link savedImageKey}.
    * @param {MediaSource} media - What to download, and what the resolver is told.
    * @param {APIMessage} message - The message it belongs to.
    * @returns {(() => Promise<void>) | undefined} The job.
    */
-  public job(kind: ImageKind, key: string, media: MediaSource, message: APIMessage): (() => Promise<void>) | undefined {
+  public job(kind: ImageKind, url: string, media: MediaSource, message: APIMessage): (() => Promise<void>) | undefined {
+    const key = savedImageKey(url);
     if (!this.wants(kind) || this.seen.has(key)) return undefined;
     this.seen.add(key);
 
@@ -231,9 +232,9 @@ export function* thumbnailSources(message: APIMessage): Generator<ImageSource> {
     }
 
     // Components show uploads by their attachment url, which `messages` saves.
-    const uploads = new Set(body.attachments.map((attachment) => attachment.url));
+    const uploads = new Set(body.attachments.map((attachment) => savedImageKey(attachment.url)));
     for (const media of componentMedia((body.components ?? []) as APIMessageTopLevelComponent[])) {
-      if (uploads.has(media.url) || media.content_type?.startsWith('video/')) continue;
+      if (uploads.has(savedImageKey(media.url)) || media.content_type?.startsWith('video/')) continue;
       yield {
         key: media.url,
         media: {

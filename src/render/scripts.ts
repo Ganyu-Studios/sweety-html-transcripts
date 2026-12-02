@@ -71,7 +71,23 @@ export const SAVED_IMAGES_SCRIPT = `(() => {
     for (let index = 0; index < text.length; index++) bytes[index] = text.charCodeAt(index);
     return bytes;
   };
-  const saved = (url) => {
+  // Discord attachments are saved without their signature, as savedImageKey() does.
+  const key = (url) => {
+    if (!url || Object.hasOwn(images, url)) return url;
+    try {
+      const parsed = new URL(url);
+      const host = parsed.hostname === 'cdn.discordapp.com' || parsed.hostname === 'media.discordapp.net';
+      const path = parsed.pathname.startsWith('/attachments/') || parsed.pathname.startsWith('/ephemeral-attachments/');
+      const signature = ['ex', 'is', 'hm'];
+      if (!host || !path || !signature.some((name) => parsed.searchParams.has(name))) return url;
+      for (const name of signature) parsed.searchParams.delete(name);
+      return parsed.toString();
+    } catch {
+      return url;
+    }
+  };
+  const saved = (original) => {
+    const url = key(original);
     if (!url || !Object.hasOwn(images, url)) return undefined;
     if (!blobs.has(url)) {
       const data = images[url];

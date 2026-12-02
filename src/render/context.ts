@@ -2,7 +2,7 @@ import type { APIRole, APIUser } from 'discord-api-types/v10';
 import { UserFlags } from 'discord-api-types/v10';
 import type { Transcript, TranscriptGuild, TranscriptMember } from '../model';
 import type { CDNUrlOptions } from '../utils/cdn';
-import { avatarURL, cdn, SAVED_AVATAR_SIZE, SAVED_ICON_SIZE } from '../utils/cdn';
+import { avatarURL, cdn, SAVED_AVATAR_SIZE, SAVED_ICON_SIZE, savedImageKey } from '../utils/cdn';
 import { hasFlag, toHex } from '../utils/utils';
 import type { DeepPartial, Locale, LocaleName } from './locales';
 
@@ -274,8 +274,9 @@ export class RenderContext {
   public readonly selectMenus: SelectMenuUsage = { users: false, roles: false, channels: false };
 
   /**
-   * The saved images the page shows, as data URLs by the URL the markup uses for them. The page
-   * holds each one once, and a script puts it in place of that URL (see `SAVED_IMAGES_SCRIPT`).
+   * The saved images the page shows, as data URLs by {@link savedImageKey} of the URL the markup
+   * uses for them. The page holds each one once, and a script puts it in place of every URL with
+   * that key (see `SAVED_IMAGES_SCRIPT`).
    *
    * @type {Record<string, string>}
    */
@@ -421,17 +422,23 @@ export class RenderContext {
    *
    * A data URL is written once into the page (see {@link RenderContext.savedImages}) and the markup
    * keeps the original URL, which a script swaps for the copy: an image used many times, like an
-   * avatar or the server icon, is not repeated. A URL of the caller's own is used as it is.
+   * avatar or the server icon, is not repeated, nor a file signed differently in a forward. A URL of
+   * the caller's own is used as it is.
    *
-   * @param {string} url - The URL it was saved under.
+   * @param {string} url - The URL the image is shown from.
    * @returns {string | null | undefined} The URL to write, `null` when it was dropped, or `undefined` when nothing was saved.
    */
   private saved(url: string): string | null | undefined {
-    if (!Object.hasOwn(this.transcript.assets, url)) return undefined;
-    const source = this.transcript.assets[url]!;
+    // Transcripts from earlier versions keep attachments under their signed URL.
+    const key = savedImageKey(url);
+    const { assets } = this.transcript;
+    const found = Object.hasOwn(assets, url) ? url : Object.hasOwn(assets, key) ? key : undefined;
+    if (found === undefined) return undefined;
+
+    const source = assets[found]!;
     if (source === null || !source.startsWith('data:')) return source;
 
-    this.savedImages[url] = source;
+    this.savedImages[key] = source;
     return url;
   }
 
