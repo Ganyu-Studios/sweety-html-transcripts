@@ -449,6 +449,99 @@ test('a separator without a divider is written as divider="false"', async () => 
   ]);
 });
 
+test('collapsibles, overflow menus and thumbnail sizes are rendered', async () => {
+  const text = (content: string) => ({ type: 10, content });
+  const menu = { type: 25, groups: [{ components: [{ type: 26, label: 'Copy', custom_id: 'copy' }] }] };
+  const thumbnail = (size?: number) => ({ type: 11, media: { url: 'https://x.test/a.png' }, size });
+  const components = message({
+    flags: 1 << 15,
+    components: [
+      {
+        type: 24,
+        items: [
+          { label: 'Open <b>', description: 'More', expanded: true, components: [text('inside')] },
+          { label: 'Closed', components: [{ type: 1, components: [menu] }] },
+        ],
+      },
+      { type: 9, components: [text('one')], accessory: menu },
+      { type: 9, components: [text('one')], accessory: { type: 2, style: 2, label: 'Go', custom_id: 'go' } },
+      { type: 9, components: [text('one'), text('two')], accessory: menu },
+      { type: 9, components: [text('one')], accessory: thumbnail(4) },
+      { type: 9, components: [text('one')], accessory: thumbnail() },
+    ],
+  } as unknown as Partial<APIMessage>);
+  const transcripts = createTranscripts(fakeAdapter([components]));
+  const html = transcripts.render(await transcripts.fetch(CHANNEL_ID));
+
+  assert.deepEqual(html.match(/<discord-collapsible-item[^>]*>/g), [
+    '<discord-collapsible-item label="Open &lt;b&gt;" description="More" expanded>',
+    '<discord-collapsible-item label="Closed">',
+  ]);
+  assert.match(html, /expanded><discord-text-display>inside<\/discord-text-display><\/discord-collapsible-item>/);
+  assert.match(html, /<discord-action-row><discord-overflow-menu><\/discord-overflow-menu><\/discord-action-row>/);
+  assert.ok(!html.includes('Copy'), "the menu's actions are left out");
+
+  // One text next to a button is centered on it; everything else wraps around the accessory.
+  assert.deepEqual(
+    html.match(/<discord-section text-layout="[^"]*">/g)?.map((tag) => tag.split('"')[1]),
+    ['center', 'center', 'wrap', 'wrap', 'wrap']
+  );
+  assert.deepEqual(html.match(/<discord-(?:overflow-menu|button|thumbnail) slot="accessory"[^>]*>/g), [
+    '<discord-overflow-menu slot="accessory">',
+    '<discord-button slot="accessory" type="secondary">',
+    '<discord-overflow-menu slot="accessory">',
+    '<discord-thumbnail slot="accessory" size="4" media="https://x.test/a.png">',
+    '<discord-thumbnail slot="accessory" media="https://x.test/a.png">',
+  ]);
+});
+
+test('images inside a collapsible are saved', async () => {
+  const collapsible = {
+    type: 24,
+    items: [
+      {
+        label: 'Images',
+        components: [
+          {
+            type: 9,
+            components: [{ type: 10, content: 'a' }],
+            accessory: { type: 11, media: { url: 'https://x.test/a.png' } },
+          },
+          { type: 12, items: [{ media: { url: 'https://x.test/b.png' } }] },
+        ],
+      },
+    ],
+  };
+  const components = message({
+    flags: 1 << 15,
+    components: [collapsible, { type: 17, components: [collapsible] }],
+  } as unknown as Partial<APIMessage>);
+  const saved: string[] = [];
+  await createTranscripts(fakeAdapter([components])).fetch(CHANNEL_ID, {
+    saveImages: { thumbnails: true },
+    resolveImageSrc: (media) => {
+      saved.push(media.url);
+      return 'data:image/png;base64,AAAA';
+    },
+  });
+
+  assert.deepEqual(saved.sort(), ['https://x.test/a.png', 'https://x.test/b.png']);
+});
+
+test('a heading says where it is in the content', async () => {
+  const positions = async (content: string) => {
+    const transcripts = createTranscripts(fakeAdapter([message({ content })]));
+    const html = transcripts.render(await transcripts.fetch(CHANNEL_ID));
+    return [...html.matchAll(/<discord-header level="\d" position="(\w+)">/g)].map((match) => match[1]);
+  };
+
+  assert.deepEqual(await positions('# Title'), ['only']);
+  assert.deepEqual(await positions('# Title\nAfter'), ['first']);
+  assert.deepEqual(await positions('Before\n# Title'), ['last']);
+  assert.deepEqual(await positions('Before\n# Title\nAfter'), ['middle']);
+  assert.deepEqual(await positions('# One\n## Two'), ['first', 'last']);
+});
+
 test('a forwarded message passes the author and time to the media viewer', async () => {
   const forwarded = message({
     message_reference: { type: 1, channel_id: CHANNEL_ID, message_id: '1' },

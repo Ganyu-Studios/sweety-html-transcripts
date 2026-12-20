@@ -1,4 +1,5 @@
 import type {
+  APIComponentInCollapsibleItem,
   APIComponentInContainer,
   APIEmbed,
   APIMessage,
@@ -188,17 +189,20 @@ function embedImages(embed: APIEmbed): (ImageSource | undefined)[] {
 /**
  * The media of the thumbnails and galleries in a component tree.
  *
- * @param {(APIMessageTopLevelComponent | APIComponentInContainer)[]} components - The components.
+ * @param {(APIMessageTopLevelComponent | APIComponentInContainer | APIComponentInCollapsibleItem)[]} components - The components.
  * @yields {APIUnfurledMediaItem} Each media item.
  * @returns {Generator<APIUnfurledMediaItem>} The media.
  */
 function* componentMedia(
-  components: readonly (APIMessageTopLevelComponent | APIComponentInContainer)[]
+  components: readonly (APIMessageTopLevelComponent | APIComponentInContainer | APIComponentInCollapsibleItem)[]
 ): Generator<APIUnfurledMediaItem> {
   for (const component of components) {
     switch (component.type) {
       case ComponentType.Container:
         yield* componentMedia(component.components);
+        break;
+      case ComponentType.Collapsible:
+        for (const item of component.items) yield* componentMedia(item.components);
         break;
       case ComponentType.Section:
         if (component.accessory.type === ComponentType.Thumbnail) yield component.accessory.media;

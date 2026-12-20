@@ -92,7 +92,26 @@ export function Content({ ctx, content, kind }: ContentProps): Child {
       (node.type === 'text' && String(node.content).trim().length === 0)
   );
 
+  if (kind !== ContentKind.Reply) placeHeadings(nodes);
+
   return renderNodes(ctx, nodes, { kind, jumbo: kind !== ContentKind.Reply && onlyEmojis && emojis <= 25 });
+}
+
+/**
+ * Notes on each heading where it is in the content. Its margins depend on that, and CSS cannot tell
+ * when what is next to it is plain text.
+ *
+ * @param {SingleASTNode[]} nodes - The nodes of the content.
+ * @returns {void} Nothing, the headings are changed in place.
+ */
+function placeHeadings(nodes: SingleASTNode[]): void {
+  const shown = nodes.filter((node) => node.type !== 'text' || String(node.content).trim().length > 0);
+
+  for (const [index, node] of shown.entries()) {
+    if (node.type !== 'heading') continue;
+    const last = index === shown.length - 1;
+    node.position = index === 0 ? (last ? 'only' : 'first') : last ? 'last' : 'middle';
+  }
 }
 
 /**
@@ -177,7 +196,13 @@ export function renderNode(ctx: RenderContext, node: SingleASTNode, state: Conte
 
     case 'heading':
       // The heading's line break is consumed by the heading rule, so a reply needs the space back.
-      return reply ? [inner(), ' '] : <discord-header level={node.level}>{inner()}</discord-header>;
+      if (reply) return [inner(), ' '];
+
+      return (
+        <discord-header level={node.level} position={node.position}>
+          {inner()}
+        </discord-header>
+      );
 
     case 'codeBlock':
       return reply ? (

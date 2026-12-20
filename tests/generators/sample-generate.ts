@@ -79,6 +79,28 @@ function sampleMessages(): APIMessage[] {
             { type: 10, content: '## Components v2\nA container with text and a gallery.' },
             { type: 14, divider: true, spacing: 1 },
             {
+              type: 9,
+              components: [{ type: 10, content: 'A section with a small thumbnail' }],
+              accessory: { type: 11, media: { url: 'https://picsum.photos/seed/4/200/200' }, size: 4 },
+            },
+            {
+              type: 9,
+              components: [{ type: 10, content: 'A section with an overflow menu' }],
+              accessory: { type: 25, groups: [{ components: [{ type: 26, label: 'Copy', custom_id: 'copy' }] }] },
+            },
+            {
+              type: 24,
+              items: [
+                {
+                  label: 'A collapsible',
+                  description: 'Open from the start',
+                  expanded: true,
+                  components: [{ type: 10, content: 'Its content.' }],
+                },
+                { label: 'Another one', components: [{ type: 10, content: 'Hidden until it is opened.' }] },
+              ],
+            },
+            {
               type: 12,
               items: [1, 2, 3].map((n) => ({
                 media: {
