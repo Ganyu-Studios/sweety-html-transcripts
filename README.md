@@ -22,7 +22,7 @@ It can render:
   spoilers, code blocks, timestamps and custom emojis
 - Embeds
 - Components: buttons, select menus, and Components V2 (containers, sections, text displays,
-  separators, thumbnails and media galleries)
+  collapsibles, separators, thumbnails and media galleries)
 - System messages: joins, pins, boosts and threads
 - Slash commands, shown in the same style as Discord
 - Replies, forwarded messages and mentions
@@ -148,7 +148,7 @@ By default the components render in the viewer's browser from the
 [@penwin/discord-components-core](https://github.com/Ganyu-Studios/discord-components) bundle.
 `mode: 'server'` pre-renders them to declarative shadow DOM instead, so the transcript paints
 instantly and stays readable before (or without) the bundle. It costs file size, roughly 6× for a
-large channel, and needs the optional dependency, 4.7.7 or later:
+large channel, and needs the optional dependency, 4.8.3 or later:
 
 ```shell
 pnpm add @penwin/discord-components-core

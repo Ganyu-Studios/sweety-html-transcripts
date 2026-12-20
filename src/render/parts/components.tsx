@@ -76,6 +76,13 @@ interface ComponentProps {
    * @type {APIMessageTopLevelComponent | APIMessageComponent}
    */
   component: APIMessageTopLevelComponent | APIMessageComponent;
+
+  /**
+   * The slot of its parent it goes in.
+   *
+   * @type {string | undefined}
+   */
+  slot?: string;
 }
 
 /**
@@ -84,7 +91,7 @@ interface ComponentProps {
  * @param {ComponentProps} props - The component.
  * @returns {Child} The component's markup, or nothing for a type it does not draw.
  */
-function Component({ ctx, component }: ComponentProps): Child {
+function Component({ ctx, component, slot }: ComponentProps): Child {
   const children = (items: (APIMessageTopLevelComponent | APIMessageComponent)[]): Child =>
     items.map((item) => <Component ctx={ctx} component={item} />);
 
@@ -95,6 +102,7 @@ function Component({ ctx, component }: ComponentProps): Child {
     case ComponentType.Button:
       return (
         <discord-button
+          slot={slot}
           type={'style' in component ? BUTTON_STYLES[component.style] : 'secondary'}
           url={'url' in component ? component.url : undefined}
           emoji={'emoji' in component && component.emoji ? parseDiscordEmoji(component.emoji) : undefined}
@@ -105,6 +113,10 @@ function Component({ ctx, component }: ComponentProps): Child {
         </discord-button>
       );
 
+    case ComponentType.OverflowMenu:
+      // Only its button: a transcript has no use for the actions in the menu.
+      return <discord-overflow-menu slot={slot} />;
+
     case ComponentType.Container:
       return (
         <discord-container spoiler={component.spoiler} accent-color={toHex(component.accent_color)}>
@@ -112,13 +124,28 @@ function Component({ ctx, component }: ComponentProps): Child {
         </discord-container>
       );
 
-    case ComponentType.Section:
+    case ComponentType.Collapsible:
       return (
-        <discord-section>
+        <discord-collapsible>
+          {component.items.map((item) => (
+            <discord-collapsible-item label={item.label} description={item.description} expanded={item.expanded}>
+              {children(item.components)}
+            </discord-collapsible-item>
+          ))}
+        </discord-collapsible>
+      );
+
+    case ComponentType.Section: {
+      // The component works out both attributes in the browser; written here, they also hold without JavaScript.
+      const centered = component.accessory.type !== ComponentType.Thumbnail && component.components.length === 1;
+
+      return (
+        <discord-section text-layout={centered ? 'center' : 'wrap'}>
           <discord-section-components>{children(component.components)}</discord-section-components>
-          <Component ctx={ctx} component={component.accessory} />
+          <Component ctx={ctx} component={component.accessory} slot="accessory" />
         </discord-section>
       );
+    }
 
     case ComponentType.TextDisplay:
       return (
@@ -130,6 +157,8 @@ function Component({ ctx, component }: ComponentProps): Child {
     case ComponentType.Thumbnail:
       return (
         <discord-thumbnail
+          slot={slot}
+          size={component.size}
           media={ctx.media(component.media.url, component.media.proxy_url ?? component.media.url) ?? undefined}
           description={component.description ?? undefined}
           spoiler={component.spoiler}
