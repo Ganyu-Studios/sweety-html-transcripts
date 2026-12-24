@@ -237,7 +237,8 @@ export function* thumbnailSources(message: APIMessage): Generator<ImageSource> {
 
     // Components show uploads by their attachment url, which `messages` saves.
     const uploads = new Set(body.attachments.map((attachment) => savedImageKey(attachment.url)));
-    for (const media of componentMedia((body.components ?? []) as APIMessageTopLevelComponent[])) {
+    const components = [...(body.components ?? []), ...body.embeds.flatMap((embed) => embed.components ?? [])];
+    for (const media of componentMedia(components as APIMessageTopLevelComponent[])) {
       if (uploads.has(savedImageKey(media.url)) || media.content_type?.startsWith('video/')) continue;
       yield {
         key: media.url,

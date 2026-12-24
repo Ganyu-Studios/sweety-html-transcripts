@@ -5,6 +5,7 @@ import { h } from '../jsx';
 import { calculateInlineIndex } from '../../utils/embeds';
 import { toHex } from '../../utils/utils';
 import { MediaGallery } from './attachments';
+import { Components } from './components';
 import { Content, ContentKind } from './content';
 import type { RenderContext } from '../context';
 
@@ -28,12 +29,18 @@ interface EmbedProps {
 }
 
 /**
- * An embed. Image, video and GIF link unfurls render as bare media, as Discord draws them.
+ * An embed. Image, video and GIF link unfurls render as bare media, and component embeds as their
+ * components, as Discord draws them.
  *
  * @param {EmbedProps} props - The embed.
  * @returns {Child} The embed.
  */
 export function Embed({ ctx, embed }: EmbedProps): Child {
+  // A website can build the preview of its links with components, in place of the usual embed.
+  if (embed.type === EmbedType.Components) {
+    return <Components ctx={ctx} components={embed.components ?? []} slot="embeds" />;
+  }
+
   // Image, video and gifv embeds are link unfurls Discord draws as bare media.
   if (embed.type === EmbedType.Image || embed.type === EmbedType.Video || embed.type === EmbedType.GIFV) {
     const media = embed.video ?? embed.thumbnail ?? embed.image;

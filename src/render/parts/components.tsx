@@ -37,19 +37,26 @@ interface ComponentsProps {
    * @type {(APIMessageTopLevelComponent | APIMessageComponent)[]}
    */
   components: (APIMessageTopLevelComponent | APIMessageComponent)[];
+
+  /**
+   * The slot of the message they go in, `components` by default.
+   *
+   * @type {string | undefined}
+   */
+  slot?: string;
 }
 
 /**
- * A message's components: action rows, and the Components V2 layout.
+ * A message's components: action rows, and the Components V2 layout. Also those of a link preview.
  *
  * @param {ComponentsProps} props - The components.
  * @returns {Child} The components, or nothing without any.
  */
-export function Components({ ctx, components }: ComponentsProps): Child {
+export function Components({ ctx, components, slot = 'components' }: ComponentsProps): Child {
   if (components.length === 0) return null;
 
   return (
-    <discord-attachments slot="components">
+    <discord-attachments slot={slot}>
       <discord-components-column>
         {components.map((component) => (
           <Component ctx={ctx} component={component} />

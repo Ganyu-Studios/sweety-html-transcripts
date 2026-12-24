@@ -20,7 +20,7 @@ It can render:
 - Discord flavored markdown, through
   [discord-markdown-parser](https://github.com/ItzDerock/discord-markdown-parser), including lists,
   spoilers, code blocks, timestamps and custom emojis
-- Embeds
+- Embeds, and link previews built with components
 - Components: buttons, select menus, and Components V2 (containers, sections, text displays,
   collapsibles, separators, thumbnails and media galleries)
 - System messages: joins, pins, boosts and threads

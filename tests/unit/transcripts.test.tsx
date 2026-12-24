@@ -528,6 +528,55 @@ test('images inside a collapsible are saved', async () => {
   assert.deepEqual(saved.sort(), ['https://x.test/a.png', 'https://x.test/b.png']);
 });
 
+test('a component embed is drawn as its components, and its images are saved', async () => {
+  const container = {
+    type: 17,
+    accent_color: 0x5865f2,
+    components: [
+      {
+        type: 9,
+        components: [{ type: 10, content: '# Title' }],
+        accessory: { type: 11, media: { url: 'https://x.test/a.png', proxy_url: 'https://proxy.test/a.png' } },
+      },
+      {
+        type: 24,
+        items: [{ label: 'More', components: [{ type: 12, items: [{ media: { url: 'https://x.test/b.png' } }] }] }],
+      },
+      {
+        type: 1,
+        components: [
+          { type: 2, style: 5, label: 'Open', url: 'https://x.test/' },
+          { type: 25, groups: [{ components: [{ type: 26, style: 3, label: 'Copy', url: 'https://x.test/' }] }] },
+        ],
+      },
+    ],
+  };
+  const embeds = [{ type: 'components', url: 'https://x.test/', components: [container] }];
+  const link = message({ content: 'https://x.test/', embeds } as unknown as Partial<APIMessage>);
+  const transcripts = createTranscripts(fakeAdapter([link]));
+  const html = transcripts.render(await transcripts.fetch(CHANNEL_ID));
+
+  assert.ok(!html.includes('<discord-embed '), 'there is no embed around the container');
+  assert.match(
+    html,
+    /<discord-attachments slot="embeds"><discord-components-column><discord-container accent-color="#5865f2">/
+  );
+  assert.match(html, /<discord-thumbnail slot="accessory" media="https:\/\/proxy\.test\/a\.png">/);
+  assert.match(html, /<discord-collapsible-item label="More">/);
+  assert.match(html, /<discord-button type="secondary" url="https:\/\/x\.test\/">Open<\/discord-button>/);
+  assert.match(html, /<discord-overflow-menu>/);
+
+  const saved: string[] = [];
+  await transcripts.fetch(CHANNEL_ID, {
+    saveImages: { thumbnails: true },
+    resolveImageSrc: (media) => {
+      saved.push(media.url);
+      return 'data:image/png;base64,AAAA';
+    },
+  });
+  assert.deepEqual(saved.sort(), ['https://proxy.test/a.png', 'https://x.test/b.png']);
+});
+
 test('a heading says where it is in the content', async () => {
   const positions = async (content: string) => {
     const transcripts = createTranscripts(fakeAdapter([message({ content })]));
